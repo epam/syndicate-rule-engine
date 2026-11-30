@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `sre report workloads summary latest|jobs` commands to generate summary Kubernetes workloads rule-level Excel reports for pod rules
 - Added `sre report findings k8s_control` to generate Kubernetes Control Plane findings reports in Markdown or JSON for a platform scan job
 
+### Removed
+- Removed `KUBERNETES` as an option for `sre license activate --clouds`
+
 ## [5.22.0] - 2026-11-04
 
 ### Added

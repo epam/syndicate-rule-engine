@@ -2330,7 +2330,7 @@ class LicenseActivationPutModel(BaseModel):
     tenant_names: set[str] = Field(default_factory=set)
 
     all_tenants: bool = False
-    clouds: set[Literal['AWS', 'AZURE', 'GOOGLE', 'KUBERNETES']] = Field(
+    clouds: set[Literal['AWS', 'AZURE', 'GOOGLE']] = Field(
         default_factory=set
     )
     exclude_tenants: set[str] = Field(default_factory=set)
