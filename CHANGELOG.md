@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Show per-license results for `metadata_update` operation status, including each license key, update state, and start time
 
+### Removed
+- Removed `KUBERNETES` as an allowed cloud for license activation
+
 ## [5.22.0] - 2026-11-04
 
 ### Added
