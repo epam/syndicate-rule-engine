@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed tenant describe responses to return cloud-native region names
 - Fixed too permissive CORS origins security issue
 - Fixed API pod OOM kills caused by every Gunicorn worker importing all Cloud Custodian providers (~200MB each) on its first report request. Providers are now preloaded once in the Gunicorn master and shared by workers
+- Fixed licensed ruleset versions removed from the License Manager remaining selectable after a successful license sync, which made jobs pick a version without content and fail with zero policies
 - Fixed submission of duplicate jobs for the same tenant regions or K8s platform: the job lock is now acquired at submission instead of at job start
 
 ### Changed

@@ -307,18 +307,30 @@ class LicenseService(BaseDataService[License]):
         """
         rs = SERVICE_PROVIDER.ruleset_service  # circular import
         existing = rs.get_licensed(
-            name, attributes_to_get=(Ruleset.license_keys,)
+            name,
+            attributes_to_get=(
+                Ruleset.license_keys,
+                Ruleset.versions,
+                Ruleset.license_versions,
+            ),
         )
         if not existing:
             _LOG.warning('Strangely enough -> ruleset by lm id not found')
             return
-        lks = existing.license_keys
-        if len(lks) == 1 and lks[0] == license_key:
+        license_versions = rs.get_license_versions(existing)
+        license_versions.pop(license_key, None)
+        if not license_versions:
             rs.delete(existing)
-        else:
-            keys = set(lks)
-            keys.discard(license_key)
-            existing.update(actions=[Ruleset.license_keys.set(sorted(keys))])
+            return
+        existing.update(
+            actions=[
+                Ruleset.license_keys.set(sorted(license_versions)),
+                Ruleset.license_versions.set(license_versions),
+                Ruleset.versions.set(
+                    rs.union_versions(license_versions)
+                ),
+            ]
+        )
 
     def batch_delete(self, items: Iterable[License]):
         raise NotImplementedError()
