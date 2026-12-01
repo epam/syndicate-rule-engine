@@ -1,9 +1,11 @@
 import hashlib
 import uuid
+from itertools import chain
 from typing import Iterable, Iterator, Optional
 
 import msgspec
 from modular_sdk.models.pynamongo.convertors import instance_as_dict
+from pynamodb.attributes import MapAttribute
 
 from helpers import Version, to_normalized_version
 from helpers.constants import (
@@ -146,6 +148,7 @@ class RulesetService(BaseDataService[Ruleset]):
         versions: list[str] | None = None,
         created_at: str | None = None,
         description: str | None = None,
+        license_versions: dict[str, list[str]] | None = None,
         **kwargs,
     ) -> Ruleset:
         s3_path = s3_path or {}
@@ -168,6 +171,32 @@ class RulesetService(BaseDataService[Ruleset]):
             created_at=created_at or utc_iso(),
             versions=versions or [],
             description=description,
+            license_versions=license_versions or {},
+        )
+
+    @staticmethod
+    def get_license_versions(item: Ruleset) -> dict[str, list[str]]:
+        """
+        Returns version snapshots of the licenses that currently reference
+        the given licensed ruleset. A license without a snapshot (record
+        created before snapshots existed) gets the aggregate versions, so
+        no version that another license may still need is dropped
+        """
+        raw = item.license_versions
+        if isinstance(raw, MapAttribute):
+            raw = raw.as_dict()
+        snapshots = dict(raw or {})
+        return {
+            key: list(snapshots.get(key, item.versions) or ())
+            for key in item.license_keys
+        }
+
+    @staticmethod
+    def union_versions(license_versions: dict[str, list[str]]) -> list[str]:
+        return sorted(
+            set(chain.from_iterable(license_versions.values())),
+            key=Version,
+            reverse=True,
         )
 
     @staticmethod
@@ -201,6 +230,7 @@ class RulesetService(BaseDataService[Ruleset]):
         ruleset_json.pop('status', None)
         ruleset_json.pop('allowed_for', None)
         ruleset_json.pop('s3_path', None)
+        ruleset_json.pop('license_versions', None)
 
         for param in params_to_exclude or ():
             ruleset_json.pop(param, None)

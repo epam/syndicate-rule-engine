@@ -132,21 +132,23 @@ class LicenseSync:
 
             existing = rs.get_licensed(
                 name,
-                attributes_to_get=(Ruleset.license_keys, Ruleset.versions),
+                attributes_to_get=(
+                    Ruleset.license_keys,
+                    Ruleset.versions,
+                    Ruleset.license_versions,
+                ),
             )
-            license_keys = [license_key]
-            versions = []
+            license_versions = {}
             if existing:
                 _LOG.info(
                     f'Ruleset {name} already exists in DB, Updating its attributes'
                 )
-                license_keys.extend(existing.license_keys)
-                versions.extend(existing.versions)
+                license_versions = rs.get_license_versions(existing)
+            # this license's snapshot is replaced; other licenses keep theirs
+            license_versions[license_key] = lms.dto_versions(ruleset)
 
             new_item = lms.parse_ruleset_dto(
-                dto=ruleset,
-                license_keys=license_keys,  # duplicates are handled inside
-                versions=versions,
+                dto=ruleset, license_versions=license_versions
             )
             new_item.save()  # overrides the existing
         while old_rulesets:
