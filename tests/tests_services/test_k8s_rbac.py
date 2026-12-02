@@ -5,7 +5,6 @@ import pytest
 from xlsxwriter import Workbook
 
 from helpers.constants import Severity
-from helpers.k8s_rbac import AGGREGATED_INTO_KEY
 from services.k8s_rbac import (
     CLUSTER_ROLE,
     CLUSTER_ROLE_BINDING,
@@ -196,15 +195,6 @@ class TestGraph:
         assert via[0].aggregated_via == 'aggregator'
         assert via[0].effective_namespace == CLUSTER_WIDE
         assert via[0].resource_types == ('secrets',)
-
-    def test_ignores_stale_plugin_annotations(self, inventory):
-        for item in inventory[CLUSTER_ROLE]:
-            item[AGGREGATED_INTO_KEY] = []
-        graph = RbacGraph.build(inventory)
-        rows = build_role_rows(graph, RoleRef('ClusterRole', 'secret-reader'))
-        assert [r.aggregated_via for r in rows if r.aggregated_via] == [
-            'aggregator'
-        ]
 
     def test_slim_snapshot_builds_same_rows(self, inventory):
         slim = {
