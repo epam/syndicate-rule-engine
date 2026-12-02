@@ -1,7 +1,4 @@
 from helpers.k8s_rbac import (
-    AGGREGATED_FROM_KEY,
-    AGGREGATED_INTO_KEY,
-    annotate_aggregation,
     compute_aggregation,
     match_label_selector,
 )
@@ -89,15 +86,3 @@ class TestAggregation:
         into, from_ = compute_aggregation(roles)
         assert 'self' not in into
         assert from_ == {'self': []}
-
-    def test_annotate(self):
-        roles = [
-            _cluster_role('admin', selectors=[{'match_labels': {'a': 'b'}}]),
-            _cluster_role('child', labels={'a': 'b'}),
-        ]
-        annotate_aggregation(roles)
-        admin, child = roles
-        assert admin[AGGREGATED_INTO_KEY] == []
-        assert admin[AGGREGATED_FROM_KEY] == ['child']
-        assert child[AGGREGATED_INTO_KEY] == ['admin']
-        assert AGGREGATED_FROM_KEY not in child

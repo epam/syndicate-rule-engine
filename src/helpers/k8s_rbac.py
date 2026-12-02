@@ -7,9 +7,6 @@ so that raw API/YAML dicts can be used.
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-AGGREGATED_INTO_KEY = 'c7n:aggregated-into'
-AGGREGATED_FROM_KEY = 'c7n:aggregated-from'
-
 
 def get_any(obj: Mapping | None, *keys: str, default: Any = None) -> Any:
     """
@@ -114,17 +111,3 @@ def compute_aggregation(
     for names in (*aggregated_into.values(), *aggregated_from.values()):
         names.sort()
     return aggregated_into, aggregated_from
-
-
-def annotate_aggregation(cluster_roles: list[dict]) -> list[dict]:
-    """
-    Adds AGGREGATED_INTO_KEY and AGGREGATED_FROM_KEY annotations to the
-    given cluster roles in place. Returns the same list
-    """
-    into, from_ = compute_aggregation(cluster_roles)
-    for role in cluster_roles:
-        name = role_name(role)
-        role[AGGREGATED_INTO_KEY] = into.get(name, [])
-        if name in from_:
-            role[AGGREGATED_FROM_KEY] = from_[name]
-    return cluster_roles
