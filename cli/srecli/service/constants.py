@@ -313,7 +313,7 @@ class ServiceOperationType(Enum):
     Allowed service operation types for status tracking endpoint and CLI commands
 
     For the CLI commands, use the following format:
-    sre service_operation status --operation {service_operation_type} (snake_case)
+    sre service operations status --operation {service_operation_type} (snake_case)
 
     For the API endpoint, use the following format:
     /service-operations/status?type={service_operation_type} (kebab-case)
