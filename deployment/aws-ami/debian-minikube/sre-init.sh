@@ -139,8 +139,8 @@ Usage:
 Examples:
   $PROGRAM update cli
   $PROGRAM update cli --yes --only modular-cli
-  $PROGRAM update cli --release 5.22.0
-  $PROGRAM update cli --path /usr/local/sre/releases/5.22.0 --users user1,userN
+  $PROGRAM update cli --release 5.23.0
+  $PROGRAM update cli --path /usr/local/sre/releases/5.23.0 --users user1,userN
 
 Options:
   -y, --yes            Automatic yes to the confirmation prompt
