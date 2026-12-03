@@ -33,7 +33,7 @@ x-rule-engine-env: &rule-engine-env
 
 services:
   modular-api:
-    image: ${MODULAR_API_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/modular-api:${MODULAR_API_VERSION:-4.4.0-rule-engine-5.20.0}}
+    image: ${MODULAR_API_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/modular-api:${MODULAR_API_VERSION:-4.4.2-rule-engine-5.23.0}}
     container_name: modular-api
     ports:
       - "8085:8085"
@@ -92,7 +92,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine-celeryworker:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.20.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -122,7 +122,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine-celerybeat:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.20.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -162,7 +162,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.20.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -200,7 +200,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine-event-sources-consumer:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.20.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -238,7 +238,7 @@ services:
     networks:
       - rule-engine-net
   minio:
-    image: ${MINIO_IMAGE:-quay.io/minio/minio:${MINIO_VERSION:-RELEASE.2025-05-24T17-08-30Z}}
+    image: ${MINIO_IMAGE:-quay.io/minio/minio:${MINIO_VERSION:-RELEASE.2025-10-15T17-29-55Z}}
     container_name: minio
     ports:  # for presigned urls
       - "9000:9000"

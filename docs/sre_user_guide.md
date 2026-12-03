@@ -24,6 +24,7 @@ For existing businesses, it helps inventory and assessment for their legacy infr
    - [License Management](#license-management)
 4. [Product Maintenance and Support](#product-maintenance-and-support)
    - [Product Health Check](#product-health-check)
+   - [Service Operation Status](#service-operation-status)
    - [Product Troubleshooting](#product-troubleshooting)
    - [Backup & Recovery](#backup--recovery)
    - [Upgrades and Patches](#upgrades-and-patches)
@@ -31,6 +32,7 @@ For existing businesses, it helps inventory and assessment for their legacy infr
    - [Rotating Keys & Credentials](#rotating-keys--credentials)
    - [Policies and Privileges](#policies-and-privileges)
    - [Data Encryption](#data-encryption)
+   - [API Response Headers](#api-response-headers)
 6. [Scanning and Reporting](#scanning-and-reporting)
    - [Quick Start](#quick-start)
    - [Requesting a Full Scan](#requesting-a-full-scan)
@@ -396,6 +398,7 @@ To prolong, update, or cancel an existing license, please contact the support te
 EPAM Syndicate Rule Engine includes a set of tools, checks and services that enable effective maintenance and support:
 
 - [Product Health Check](#product-health-check) -- the check of the main components status
+- [Service Operation Status](#service-operation-status) -- the results of the metrics update, metadata update and DefectDojo push operations
 - [Product Troubleshooting](#product-troubleshooting) -- the fixes for the typical possible issues
 - [Backup & Recovery](#backup--recovery) -- the recommendations on the backup and recovery approaches
 - [Upgrades and Patches](#upgrades-and-patches) -- the processes of the product updates and patches deployment
@@ -419,6 +422,26 @@ To perform the health check procedure, run:
 ```console
 syndicate re health_check
 ```
+
+## Service Operation Status
+
+Metrics update, metadata update and DefectDojo push run in the background. To
+check their results, run:
+
+```console
+syndicate re service operations status --operation metadata_update
+syndicate re service operations status --operation metrics_update --from_date 2026-12-01 --to_date 2026-12-04
+```
+
+The `--operation` option accepts `metrics_update`, `metadata_update` and
+`push_dojo`. Use `--from_date` and `--to_date` to limit the period.
+
+For `metadata_update`, the command returns one row per license with the
+license key, its update state (`SUCCESS` or `FAIL`) and the time the update of
+that license started. Metadata is updated for every license of every customer;
+the operation fails only if the update fails for all licenses, and then the
+command returns the state of the operation without license rows. For the other
+operations, the command returns the start time and state of each operation.
 
 ## Product Troubleshooting
 
@@ -530,6 +553,7 @@ EPAM Syndicate Rule Engine security includes the following keystone approaches:
 - [Rotating Keys & Credentials](#rotating-keys--credentials)
 - [Policies and Privileges](#policies-and-privileges)
 - [Data Encryption](#data-encryption)
+- [API Response Headers](#api-response-headers)
 
 Below, the details on each part are given.
 
@@ -590,6 +614,19 @@ EPAM Syndicate Rule Engine follows these encryption approaches:
 - Communication with the S.RE License Manager is encrypted
 - There is no persistent encryption for Minio and Mongo
 - Vault is sealed when the instance is stopped and unsealed when it's started
+
+## API Response Headers
+
+The S.RE API sets the following security-related response headers. Configure
+them with environment variables of the API container or with the Helm chart
+values:
+
+| Variable | Helm value | Default | Description |
+| --- | --- | --- | --- |
+| `SRE_CORS_ALLOWED_ORIGINS` | `corsAllowedOrigins` | empty | Comma-separated list of origins allowed to call the API from a browser, for example `https://ui.example.com,https://other.example.com`. If the request `Origin` is in the list, the response contains `Access-Control-Allow-Origin` with that origin and `Vary: Origin`. If the list is empty, no `Access-Control-Allow-Origin` header is returned |
+| `SRE_HSTS_HEADER` | `hstsHeader` | `max-age=31536000; includeSubDomains` | Value of the `Strict-Transport-Security` header. Set it to an empty value (`''`) to disable the header |
+
+> **Note:** Starting with version 5.23.0, the API no longer returns `Access-Control-Allow-Origin: *`. Browser applications served from another origin must be listed in `SRE_CORS_ALLOWED_ORIGINS`. The CLI and other non-browser clients are not affected.
 
 [Go to Table of Contents](#table-of-contents)
 
@@ -1123,7 +1160,24 @@ syndicate re report rbac summary jobs --job_id <job_id> --json
 ### Kubernetes Workloads Report
 
 Shows the pods and workloads that violate each `k8s.pod` rule in a K8S
-platform scan.
+platform scan. The report is available in two forms, each an `.xlsx` workbook
+that starts with an Introduction sheet describing its content:
+
+- **Detailed** (`report workloads detailed`): one sheet per pod rule, named by
+  the short rule ID (for example, `ecc-k8s-066`), sorted by that ID. Each sheet
+  starts with the rule title, the full rule ID and the severity, followed by a
+  table with the columns Pod name, Namespace, Owner kind, Owner name and
+  Matched filters (the rule filters that matched the pod).
+- **Summary** (`report workloads summary`): one Workloads sheet with one row
+  per unique workload and the columns Owner name, Owner kind, Namespace and
+  Violations. Violations lists the names of all pod rules that the workload
+  violates, without the short ID prefix.
+
+The owner is the immediate controller of the pod (`metadata.ownerReferences`):
+a ReplicaSet for Deployment pods and a Job for CronJob pods. A pod without an
+owner is shown as its own workload with the `Pod` kind. Tables have filters
+and a frozen header row. If the scan has no pod rule findings, the workbook
+says `No pod rule findings`.
 
 ```console
 syndicate re report workloads detailed latest --platform_id <platform_id> --json
@@ -1131,6 +1185,13 @@ syndicate re report workloads detailed jobs --job_id <job_id> --json
 syndicate re report workloads summary latest --platform_id <platform_id> --rule ecc-k8s-066 --json
 syndicate re report workloads summary jobs --job_id <job_id> --json
 ```
+
+`latest` uses the latest scan results of the specified platform; `jobs` uses
+the results of the specified platform scan job. Event-driven scans have no
+workloads report: `jobs` returns 404 for them. Use `--rule` (`-r`) in either
+form to limit the report to one pod rule, given by its full name or short ID
+(case-insensitive); if the scan does not include that pod rule, the command
+returns 404.
 
 Other reports, such as `details`, `findings`, `rules`, `raw` and `digests`, are available under `syndicate re report --help`.
 
