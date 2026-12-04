@@ -120,6 +120,9 @@ class Endpoint(str, Enum):
     REPORTS_DETAILS_JOBS_JOB_ID = '/reports/details/jobs/{job_id}'
     TENANTS_TENANT_NAME_REGIONS = '/tenants/{tenant_name}/regions'
     REPORTS_FINDINGS_JOBS_JOB_ID = '/reports/findings/jobs/{job_id}'
+    REPORTS_FINDINGS_JOBS_JOB_ID_CONTROL_PLANE = (
+        '/reports/findings/jobs/{job_id}/control-plane'
+    )
     REPORTS_PUSH_CHRONICLE_JOB_ID = '/reports/push/chronicle/{job_id}'
     REPORTS_RESOURCES_JOBS_JOB_ID = '/reports/resources/jobs/{job_id}'
     REPORTS_COMPLIANCE_JOBS_JOB_ID = '/reports/compliance/jobs/{job_id}'
@@ -133,6 +136,7 @@ class Endpoint(str, Enum):
     REPORTS_COMPLIANCE_TENANTS_TENANT_NAME = '/reports/compliance/tenants/{tenant_name}'
     REPORTS_QUESTIONNAIRE_JOBS_JOB_ID = '/reports/questionnaire/jobs/{job_id}'
     REPORTS_QUESTIONNAIRE_TENANTS_TENANT_NAME = '/reports/questionnaire/tenants/{tenant_name}'
+    REPORTS_QUESTIONNAIRE_STANDARDS = '/reports/questionnaire/standards'
     INTEGRATIONS_DEFECT_DOJO_ID_ACTIVATION = '/integrations/defect-dojo/{id}/activation'
     REPORTS_DETAILS_TENANTS_TENANT_NAME_JOBS = '/reports/details/tenants/{tenant_name}/jobs'
     REPORTS_DIGESTS_TENANTS_TENANT_NAME_JOBS = '/reports/digests/tenants/{tenant_name}/jobs'
@@ -142,6 +146,24 @@ class Endpoint(str, Enum):
     REPORTS_RAW_TENANTS_TENANT_NAME_STATE_LATEST = '/reports/raw/tenants/{tenant_name}/state/latest'
     REPORTS_RESOURCES_TENANTS_TENANT_NAME_LATEST = '/reports/resources/tenants/{tenant_name}/state/latest'
     REPORTS_RESOURCES_PLATFORMS_K8S_PLATFORM_ID_LATEST = '/reports/resources/platforms/k8s/{platform_id}/state/latest'
+    REPORTS_RBAC_DETAILED_LATEST = (
+        '/reports/rbac/platforms/k8s/{platform_id}/detailed/latest'
+    )
+    REPORTS_RBAC_DETAILED_JOB = '/reports/rbac/detailed/jobs/{job_id}'
+    REPORTS_RBAC_SUMMARY_LATEST = (
+        '/reports/rbac/platforms/k8s/{platform_id}/summary/latest'
+    )
+    REPORTS_RBAC_SUMMARY_JOB = '/reports/rbac/summary/jobs/{job_id}'
+    REPORTS_WORKLOADS_DETAILED_LATEST = (
+        '/reports/workloads/platforms/k8s/{platform_id}/detailed/latest'
+    )
+    REPORTS_WORKLOADS_DETAILED_JOB = (
+        '/reports/workloads/detailed/jobs/{job_id}'
+    )
+    REPORTS_WORKLOADS_SUMMARY_LATEST = (
+        '/reports/workloads/platforms/k8s/{platform_id}/summary/latest'
+    )
+    REPORTS_WORKLOADS_SUMMARY_JOB = '/reports/workloads/summary/jobs/{job_id}'
 
 
 LAMBDA_INVOCATION_TRACE_ID_HEADER = 'Lambda-Invocation-Trace-Id'
@@ -291,7 +313,7 @@ class ServiceOperationType(Enum):
     Allowed service operation types for status tracking endpoint and CLI commands
 
     For the CLI commands, use the following format:
-    sre service_operation status --operation {service_operation_type} (snake_case)
+    sre service operations status --operation {service_operation_type} (snake_case)
 
     For the API endpoint, use the following format:
     /service-operations/status?type={service_operation_type} (kebab-case)
@@ -351,4 +373,3 @@ REVERT_TO_JSON_MESSAGE = 'The command`s response is pretty huge and the ' \
                          'result table structure can be broken.\nDo you want ' \
                          'to show the response in the JSON format?'
 COLUMN_OVERFLOW = 'Column has overflown, within the table representation.'
-

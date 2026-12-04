@@ -10,7 +10,7 @@ make compose-up
 make compose-up BUILD=1
 
 # Override any image version defined in compose.yaml
-make compose-up RULE_ENGINE_VERSION=5.20.0 MODULAR_SERVICE_VERSION=local
+make compose-up RULE_ENGINE_VERSION=5.23.0 MODULAR_SERVICE_VERSION=local
 
 # Custom profiles / env file
 make compose-up COMPOSE_PROFILES="rule-engine modular-api" COMPOSE_ENV_FILE=deployment/compose/.env
@@ -134,7 +134,7 @@ expected an external network called `rule-engine` to exist
 Move to the folder containing `dojo-compose.yaml`
 
 ```bash
-cd deployment/aws-ami/debian-compose/artifacts  # or specify your folder
+cd deployment/compose
 ```
 
 Optionally generate random envs for dojo:
@@ -228,7 +228,7 @@ Other license configuration steps will be performed from a customer user.
 Register new user for modular-service
 ```bash
 export MODULAR_SERVICE_USERNAME=admin
-export MODULAR_SERVICE_PASSWORD="$(python generate_random_password.py)"
+export MODULAR_SERVICE_PASSWORD="$(python generate_random_envs.py)"
 ms signup --username $MODULAR_SERVICE_USERNAME --password $MODULAR_SERVICE_PASSWORD --customer_name $CUSTOMER_NAME --customer_display_name "$CUSTOMER_NAME" --customer_admin admin@example.com --json
 ```
 

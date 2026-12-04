@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.23.0] - 2026-12-04
+
+### Added
+- Added `sre report questionnaire standards` to list questionnaire standards and versions grouped by cloud/platform domain
+- Added `sre report rbac detailed latest|jobs` commands to generate detailed Kubernetes RBAC Excel reports
+- Added `sre report rbac summary latest|jobs` commands to generate compact single-pane-of-glass Kubernetes RBAC Excel reports
+- Added `sre report workloads detailed latest|jobs` commands to generate detailed Kubernetes workloads rule-level Excel reports for pod rules
+- Added `sre report workloads summary latest|jobs` commands to generate summary Kubernetes workloads rule-level Excel reports for pod rules
+- Added `sre report findings k8s_control` to generate Kubernetes Control Plane findings reports in Markdown or JSON for a platform scan job
+
+### Removed
+- Removed `KUBERNETES` as an option for `sre license activate --clouds`
+
 ## [5.22.0] - 2026-11-04
 
 ### Added

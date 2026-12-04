@@ -6,7 +6,7 @@ from srecli.group import (
     build_tenant_option,
     cli_response,
 )
-from srecli.service.constants import AWS, AZURE, GOOGLE, KUBERNETES
+from srecli.service.constants import AWS, AZURE, GOOGLE
 
 attributes_order = 'license_key', 'ruleset_ids', 'expiration', 'latest_sync'
 
@@ -125,7 +125,7 @@ def sync(
 @click.option('--all_tenants', is_flag=True,
               help='Whether to activate integration for all tenants')
 @click.option('--clouds', '-c',
-              type=click.Choice((AWS, AZURE, GOOGLE, KUBERNETES)),
+              type=click.Choice((AWS, AZURE, GOOGLE)),
               multiple=True,
               help='Tenant clouds to activate this license for. '
                    'Can be specific together with --all_tenants flag')

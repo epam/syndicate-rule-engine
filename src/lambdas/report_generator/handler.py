@@ -11,8 +11,10 @@ from handlers.reports import (
     JobsRulesHandler,
     QuestionnaireHandler,
     RawReportHandler,
+    RbacReportHandler,
     ResourceReportHandler,
     SiemPushHandler,
+    WorkloadsReportHandler,
 )
 from handlers.reports.top_violations_report_handler import TopViolationsReportHandler
 from helpers.log_helper import get_logger
@@ -43,6 +45,8 @@ class ReportGenerator(ApiEventProcessorLambdaHandler):
         DashboardReportHandler,
         QuestionnaireHandler,
         ResourceReportHandler,
+        RbacReportHandler,
+        WorkloadsReportHandler,
         JobsRulesHandler,
         DetailedReportHandler,
         DigestReportHandler,

@@ -9,6 +9,7 @@ from validators.swagger_request_models import (
     ChronicleActivationPutModel,
     ChroniclePostModel,
     CLevelGetReportModel,
+    ControlPlaneJobReportGetModel,
     CredentialsBindModel,
     CredentialsQueryModel,
     CustomerExcludedRulesPutModel,
@@ -53,10 +54,14 @@ from validators.swagger_request_models import (
     PlatformK8SPostModel,
     PlatformK8SPutModel,
     PlatformK8sQueryModel,
+    PlatformK8sRbacReportGetModel,
+    PlatformK8sWorkloadsReportGetModel,
+    PlatformK8sResourcesGetModel,
     PlatformK8sResourcesReportGetModel,
     PolicyPatchModel,
     PolicyPostModel,
     ProjectGetReportModel,
+    QuestionnaireStandardsGetModel,
     RabbitMQDeleteModel,
     RabbitMQGetModel,
     RabbitMQPostModel,
@@ -72,7 +77,6 @@ from validators.swagger_request_models import (
     ResourcesArnGetModel,
     ResourcesExceptionsGetModel,
     ResourcesExceptionsPostModel,
-    PlatformK8sResourcesGetModel,
     ResourcesGetModel,
     ResourcesReportGetModel,
     RolePatchModel,
@@ -119,6 +123,8 @@ from validators.swagger_response_models import (
     ErrorsReportModel,
     EventModel,
     JobResourcesReportModel,
+    K8sRbacReportModel,
+    K8sWorkloadsReportModel,
     MessageModel,
     MultipleChronicleModel,
     MultipleCredentialsModel,
@@ -144,12 +150,14 @@ from validators.swagger_response_models import (
     MultipleServiceOperationStatusesModel,
     MultipleTenantsModel,
     MultipleUsersModel,
+    QuestionnaireStandardsReportModel,
     RawReportModel,
     RulesReportModel,
     SignInModel,
     SingleChronicleActivationModel,
     SingleChronicleModel,
     SingleChroniclePushResult,
+    SingleControlPlaneReportModel,
     SingleCredentialsModel,
     SingleCustomerExcludedRules,
     SingleDefectDojoActivation,
@@ -1110,6 +1118,15 @@ data: tuple[EndpointInfo, ...] = (
         description='Allows to get findings by job id',
     ),
     EndpointInfo(
+        path=Endpoint.REPORTS_FINDINGS_JOBS_JOB_ID_CONTROL_PLANE,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=ControlPlaneJobReportGetModel,
+        responses=[(HTTPStatus.OK, SingleControlPlaneReportModel, None)],
+        permission=Permission.REPORT_FINDINGS_DESCRIBE,
+        description='Allows to get Kubernetes control plane findings by job id',
+    ),
+    EndpointInfo(
         path=Endpoint.REPORTS_FINDINGS_TENANTS_TENANT_NAME_JOBS,
         method=HTTPMethod.GET,
         lambda_name=LambdaName.REPORT_GENERATOR,
@@ -1175,6 +1192,15 @@ data: tuple[EndpointInfo, ...] = (
         responses=[(HTTPStatus.OK, SingleEntityReportModel, None)],
         permission=Permission.REPORT_QUESTIONNAIRE_DESCRIBE_TENANT,
         description='Allows to get a standard questionnaire xlsx by a tenant',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_QUESTIONNAIRE_STANDARDS,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=QuestionnaireStandardsGetModel,
+        responses=[(HTTPStatus.OK, QuestionnaireStandardsReportModel, None)],
+        permission=Permission.REPORT_QUESTIONNAIRE_LIST_STANDARDS,
+        description='Allows to list standards available for questionnaire reports',
     ),
     # errors report
     EndpointInfo(
@@ -1289,6 +1315,92 @@ data: tuple[EndpointInfo, ...] = (
         responses=[(HTTPStatus.OK, EntityResourcesReportModel, None)],
         permission=Permission.REPORT_RESOURCES_GET_K8S_PLATFORM_LATEST,
         description='Allows to get latest resources report by K8S platform',
+    ),
+    # rbac reports
+    EndpointInfo(
+        path=Endpoint.REPORTS_RBAC_DETAILED_LATEST,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sRbacReportGetModel,
+        responses=[(HTTPStatus.OK, K8sRbacReportModel, None)],
+        permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_LATEST,
+        description='Allows to get latest RBAC "who can do what" report '
+        'by K8S platform: subjects, their pods and permissions granted by '
+        'roles that violate rules, grouped by CIS control. Returns a URL to '
+        'an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_RBAC_DETAILED_JOB,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sRbacReportGetModel,
+        responses=[(HTTPStatus.OK, K8sRbacReportModel, None)],
+        permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_JOB,
+        description='Allows to get the K8s RBAC report for a specific scan '
+        'job. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_RBAC_SUMMARY_LATEST,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sRbacReportGetModel,
+        responses=[(HTTPStatus.OK, K8sRbacReportModel, None)],
+        permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_LATEST,
+        description='Allows to get the latest Kubernetes RBAC single pane '
+        'of glass report by platform. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_RBAC_SUMMARY_JOB,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sRbacReportGetModel,
+        responses=[(HTTPStatus.OK, K8sRbacReportModel, None)],
+        permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_JOB,
+        description='Allows to get the Kubernetes RBAC single pane of glass '
+        'report for a specific scan job. Returns a URL to an xlsx file',
+    ),
+    # workloads reports
+    EndpointInfo(
+        path=Endpoint.REPORTS_WORKLOADS_DETAILED_LATEST,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sWorkloadsReportGetModel,
+        responses=[(HTTPStatus.OK, K8sWorkloadsReportModel, None)],
+        permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_LATEST,
+        description='Allows to get the latest detailed Kubernetes workloads '
+        'report by platform: violated pods of each pod rule with their '
+        'owners and matched filters. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_WORKLOADS_DETAILED_JOB,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sWorkloadsReportGetModel,
+        responses=[(HTTPStatus.OK, K8sWorkloadsReportModel, None)],
+        permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_JOB,
+        description='Allows to get the detailed Kubernetes workloads report '
+        'for a specific platform scan job. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_WORKLOADS_SUMMARY_LATEST,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sWorkloadsReportGetModel,
+        responses=[(HTTPStatus.OK, K8sWorkloadsReportModel, None)],
+        permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_LATEST,
+        description='Allows to get the latest summary Kubernetes workloads '
+        'report by platform: unique workloads with violated pods of each pod '
+        'rule. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_WORKLOADS_SUMMARY_JOB,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sWorkloadsReportGetModel,
+        responses=[(HTTPStatus.OK, K8sWorkloadsReportModel, None)],
+        permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_JOB,
+        description='Allows to get the summary Kubernetes workloads report '
+        'for a specific platform scan job. Returns a URL to an xlsx file',
     ),
     EndpointInfo(
         path=Endpoint.REPORTS_RESOURCES_TENANTS_TENANT_NAME_LATEST,
@@ -1708,10 +1820,16 @@ common_responses = (
     (HTTPStatus.UNAUTHORIZED, MessageModel, 'Invalid credentials'),
     (HTTPStatus.FORBIDDEN, MessageModel, 'Cannot access the resource'),
     (HTTPStatus.INTERNAL_SERVER_ERROR, MessageModel, 'Server error'),
-    (HTTPStatus.SERVICE_UNAVAILABLE, MessageModel,
-     'Service is temporarily unavailable'),
-    (HTTPStatus.GATEWAY_TIMEOUT, MessageModel,
-     'Gateway 30s timeout is reached')
+    (
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        MessageModel,
+        'Service is temporarily unavailable',
+    ),
+    (
+        HTTPStatus.GATEWAY_TIMEOUT,
+        MessageModel,
+        'Gateway 30s timeout is reached',
+    ),
 )
 
 

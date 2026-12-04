@@ -925,6 +925,14 @@ class SREApiClient:
             query=sifted(kwargs),
         )
 
+    def report_findings_control_plane_job(self, job_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_FINDINGS_JOBS_JOB_ID_CONTROL_PLANE,
+            path_params={'job_id': job_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
     def report_findings_tenants(self, tenant_name, **kwargs):
         return self.make_request(
             path=Endpoint.REPORTS_FINDINGS_TENANTS_TENANT_NAME_JOBS,
@@ -981,6 +989,13 @@ class SREApiClient:
             query=sifted(kwargs),
         )
 
+    def report_questionnaire_standards(self, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_QUESTIONNAIRE_STANDARDS,
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
     def report_errors_job(self, job_id, **kwargs):
         return self.make_request(
             path=Endpoint.REPORTS_ERRORS_JOBS_JOB_ID,
@@ -1017,6 +1032,70 @@ class SREApiClient:
         return self.make_request(
             path=Endpoint.REPORTS_RESOURCES_PLATFORMS_K8S_PLATFORM_ID_LATEST,
             path_params={'platform_id': platform_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def platform_report_rbac_latest(self, platform_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_RBAC_DETAILED_LATEST,
+            path_params={'platform_id': platform_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def report_rbac_job(self, job_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_RBAC_DETAILED_JOB,
+            path_params={'job_id': job_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def platform_report_rbac_single_pane_latest(self, platform_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_RBAC_SUMMARY_LATEST,
+            path_params={'platform_id': platform_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def report_rbac_single_pane_job(self, job_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_RBAC_SUMMARY_JOB,
+            path_params={'job_id': job_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def platform_report_workloads_detailed_latest(self, platform_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_WORKLOADS_DETAILED_LATEST,
+            path_params={'platform_id': platform_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def report_workloads_detailed_job(self, job_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_WORKLOADS_DETAILED_JOB,
+            path_params={'job_id': job_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def platform_report_workloads_summary_latest(self, platform_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_WORKLOADS_SUMMARY_LATEST,
+            path_params={'platform_id': platform_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def report_workloads_summary_job(self, job_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_WORKLOADS_SUMMARY_JOB,
+            path_params={'job_id': job_id},
             method=HTTPMethod.GET,
             query=sifted(kwargs),
         )

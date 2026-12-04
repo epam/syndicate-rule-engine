@@ -1639,6 +1639,12 @@ class TenantJobsFindingsReportGetModel(
     obfuscated: bool = False
 
 
+class ControlPlaneJobReportGetModel(BaseModel):
+    format: Literal['md', 'json'] = 'md'
+    href: bool = False
+    obfuscated: bool = False
+
+
 class JobDetailsReportGetModel(BaseModel):
     href: bool = False
     obfuscated: bool = False
@@ -1687,6 +1693,20 @@ class TenantQuestionnaireReportGetModel(BaseModel):
         description='Full name of the standard as it is returned by the '
         'compliance report, i.e. "CIS Controls v7"'
     )
+
+
+class QuestionnaireStandardsGetModel(BaseModel):
+    domains: set[Literal['AWS', 'AZURE', 'GOOGLE', 'KUBERNETES']] = Field(
+        default_factory=set,
+        description='Filter standards by one or more cloud/platform domains',
+    )
+
+    @field_validator('domains', mode='before')
+    @classmethod
+    def split_domains(cls, value):
+        if isinstance(value, str):
+            return value.split(',')
+        return value
 
 
 class JobErrorReportGetModel(BaseModel):
@@ -2069,6 +2089,20 @@ class PlatformK8sResourcesReportGetModel(BaseModel):
     # They are not declared
 
 
+class PlatformK8sRbacReportGetModel(BaseModel):
+    pass
+
+
+class PlatformK8sWorkloadsReportGetModel(BaseModel):
+    rule: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ] = Field(
+        None,
+        description='Pod rule name or its short id (e.g. ecc-k8s-066) to '
+        'build the report only for this rule',
+    )
+
+
 class ResourceReportJobsGetModel(
     TimeRangedMixin, JobTypesMixin, ReportPaginationModel
 ):
@@ -2296,7 +2330,7 @@ class LicenseActivationPutModel(BaseModel):
     tenant_names: set[str] = Field(default_factory=set)
 
     all_tenants: bool = False
-    clouds: set[Literal['AWS', 'AZURE', 'GOOGLE', 'KUBERNETES']] = Field(
+    clouds: set[Literal['AWS', 'AZURE', 'GOOGLE']] = Field(
         default_factory=set
     )
     exclude_tenants: set[str] = Field(default_factory=set)

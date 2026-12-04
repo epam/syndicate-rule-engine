@@ -117,6 +117,9 @@ class Endpoint(str, Enum):
     REPORTS_DETAILS_JOBS_JOB_ID = '/reports/details/jobs/{job_id}'
     TENANTS_TENANT_NAME_REGIONS = '/tenants/{tenant_name}/regions'
     REPORTS_FINDINGS_JOBS_JOB_ID = '/reports/findings/jobs/{job_id}'
+    REPORTS_FINDINGS_JOBS_JOB_ID_CONTROL_PLANE = (
+        '/reports/findings/jobs/{job_id}/control-plane'
+    )
     REPORTS_PUSH_CHRONICLE_JOB_ID = '/reports/push/chronicle/{job_id}'
     REPORTS_RESOURCES_JOBS_JOB_ID = '/reports/resources/jobs/{job_id}'
     REPORTS_COMPLIANCE_JOBS_JOB_ID = '/reports/compliance/jobs/{job_id}'
@@ -142,6 +145,7 @@ class Endpoint(str, Enum):
     REPORTS_QUESTIONNAIRE_TENANTS_TENANT_NAME = (
         '/reports/questionnaire/tenants/{tenant_name}'
     )
+    REPORTS_QUESTIONNAIRE_STANDARDS = '/reports/questionnaire/standards'
     INTEGRATIONS_DEFECT_DOJO_ID_ACTIVATION = (
         '/integrations/defect-dojo/{id}/activation'
     )
@@ -169,6 +173,24 @@ class Endpoint(str, Enum):
     REPORTS_RESOURCES_PLATFORMS_K8S_PLATFORM_ID_LATEST = (
         '/reports/resources/platforms/k8s/{platform_id}/state/latest'
     )
+    REPORTS_RBAC_DETAILED_LATEST = (
+        '/reports/rbac/platforms/k8s/{platform_id}/detailed/latest'
+    )
+    REPORTS_RBAC_DETAILED_JOB = '/reports/rbac/detailed/jobs/{job_id}'
+    REPORTS_RBAC_SUMMARY_LATEST = (
+        '/reports/rbac/platforms/k8s/{platform_id}/summary/latest'
+    )
+    REPORTS_RBAC_SUMMARY_JOB = '/reports/rbac/summary/jobs/{job_id}'
+    REPORTS_WORKLOADS_DETAILED_LATEST = (
+        '/reports/workloads/platforms/k8s/{platform_id}/detailed/latest'
+    )
+    REPORTS_WORKLOADS_DETAILED_JOB = (
+        '/reports/workloads/detailed/jobs/{job_id}'
+    )
+    REPORTS_WORKLOADS_SUMMARY_LATEST = (
+        '/reports/workloads/platforms/k8s/{platform_id}/summary/latest'
+    )
+    REPORTS_WORKLOADS_SUMMARY_JOB = '/reports/workloads/summary/jobs/{job_id}'
     REPORTS_TOP_VIOLATIONS_JOBS_JOB_ID = (
         '/reports/top/violations/jobs/{job_id}'
     )
@@ -552,6 +574,14 @@ class Env(EnvEnum):
         DEFAULT_SYSTEM_CUSTOMER,
     )
     LOG_LEVEL = 'SRE_LOG_LEVEL', ('CAAS_LOG_LEVEL',), 'INFO'
+    CORS_ALLOWED_ORIGINS = 'SRE_CORS_ALLOWED_ORIGINS', ()
+    # value of the Strict-Transport-Security response header. Set to an
+    # empty string '' to disable the header
+    HSTS_HEADER = (
+        'SRE_HSTS_HEADER',
+        (),
+        'max-age=31536000; includeSubDomains',
+    )
     EXECUTOR_LOGS_FILENAME = 'SRE_EXECUTOR_LOGS_FILENAME', ()
 
     # buckets
@@ -895,6 +925,11 @@ class Permission(str, Enum):
         False,
         True,
     )
+    REPORT_QUESTIONNAIRE_LIST_STANDARDS = (
+        'report:list_questionnaire_standards',
+        False,
+        True,
+    )
     REPORT_ERRORS_DESCRIBE = 'report:get_job_errors', False, True
     REPORT_RULES_DESCRIBE_JOB = 'report:get_job_rules', False, True
     REPORT_RULES_DESCRIBE_TENANT = 'report:get_tenant_rules', False, True
@@ -905,6 +940,26 @@ class Permission(str, Enum):
     )
     REPORT_RESOURCES_GET_K8S_PLATFORM_LATEST = (
         'report:get_k8s_platform_latest_resources',
+        False,
+        True,
+    )
+    REPORT_RBAC_GET_K8S_PLATFORM_LATEST = (
+        'report:get_k8s_platform_latest_rbac',
+        False,
+        True,
+    )
+    REPORT_RBAC_GET_K8S_PLATFORM_JOB = (
+        'report:get_k8s_platform_job_rbac',
+        False,
+        True,
+    )
+    REPORT_WORKLOADS_GET_K8S_PLATFORM_LATEST = (
+        'report:get_k8s_platform_latest_workloads',
+        False,
+        True,
+    )
+    REPORT_WORKLOADS_GET_K8S_PLATFORM_JOB = (
+        'report:get_k8s_platform_job_workloads',
         False,
         True,
     )
@@ -1609,6 +1664,24 @@ EXCLUDE_RESOURCE_TYPES = {
     'k8s.custom-namespaced-resource',
     'k8s.secret',  # do not persist secret material in the inventory
 }
+
+# K8s resource types captured in each platform scan's RBAC inventory snapshot.
+# Roles and bindings are required to resolve subjects; pods and replica sets
+# only enrich ServiceAccount subjects with workloads.
+K8S_RBAC_REQUIRED_RESOURCE_TYPES = (
+    'k8s.role',
+    'k8s.cluster-role',
+    'k8s.role-binding',
+    'k8s.cluster-role-binding',
+)
+K8S_RBAC_OPTIONAL_RESOURCE_TYPES = (
+    'k8s.pod',
+    'k8s.replica-set',  # to resolve pod -> deployment
+)
+K8S_RBAC_RESOURCE_TYPES = (
+    *K8S_RBAC_REQUIRED_RESOURCE_TYPES,
+    *K8S_RBAC_OPTIONAL_RESOURCE_TYPES,
+)
 
 
 class ResourcesCollectorType(str, Enum):

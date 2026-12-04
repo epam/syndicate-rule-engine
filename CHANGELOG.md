@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.23.0] - 2026-12-04
+
+### Added
+- Added `GET /reports/questionnaire/standards` to list questionnaire standards and versions grouped by cloud/platform domain
+- Added the ability to configure `SRE_CORS_ALLOWED_ORIGINS` via Helm chart values (`corsAllowedOrigins`)
+- Added the `Strict-Transport-Security` response header (default `max-age=31536000; includeSubDomains`). It can be changed or disabled (empty value `''`) via `SRE_HSTS_HEADER` / Helm `hstsHeader`
+- Added Kubernetes RBAC ("who can do what") report endpoints that return an Excel report:
+  - `GET /reports/rbac/platforms/k8s/{platform_id}/detailed/latest` - returns the latest complete report for a platform
+  - `GET /reports/rbac/detailed/jobs/{job_id}` - returns the report for a specific platform scan
+- Added Kubernetes RBAC Single Pane of Glass report endpoints that return a subject-level summary workbook:
+  - `GET /reports/rbac/platforms/k8s/{platform_id}/summary/latest` - returns the latest complete report for a platform
+  - `GET /reports/rbac/summary/jobs/{job_id}` - returns the report for a specific platform scan
+- Added Kubernetes workloads rule-level endpoints for reports that list violated pods with their immediate owners, one sheet per rule:
+  - `GET /reports/workloads/platforms/k8s/{platform_id}/detailed/latest` - returns the latest complete report for a platform
+  - `GET /reports/workloads/detailed/jobs/{job_id}` - returns the report for a specific platform scan
+- Added Kubernetes workloads rule-level endpoints for reports that list all unique violated workloads in one sheet with the titles of the pod rules they violate:
+  - `GET /reports/workloads/platforms/k8s/{platform_id}/summary/latest` - returns the latest complete report for a platform
+  - `GET /reports/workloads/summary/jobs/{job_id}` - returns the report for a specific platform scan
+- Added a Kubernetes Control Plane findings report for platform scan jobs:
+  - `GET /reports/findings/jobs/{job_id}/control-plane`
+
+### Fixed
+- Improved the questionnaire report error for standards unavailable to the selected job or tenant; the message now points to the standards listing command
+- Fixed tenant describe responses to return cloud-native region names
+- Fixed too permissive CORS origins security issue
+- Fixed API pod OOM kills caused by every Gunicorn worker importing all Cloud Custodian providers (~200MB each) on its first report request. Providers are now preloaded once in the Gunicorn master and shared by workers
+- Fixed licensed ruleset versions removed from the License Manager remaining selectable after a successful license sync, which made jobs pick a version without content and fail with zero policies
+- Fixed submission of duplicate jobs for the same tenant regions or K8s platform: the job lock is now acquired at submission instead of at job start
+
+### Changed
+- Show per-license results for `metadata_update` operation status, including each license key, update state, and start time
+
+### Removed
+- Removed `KUBERNETES` as an allowed cloud for license activation
+
 ## [5.22.0] - 2026-11-04
 
 ### Added

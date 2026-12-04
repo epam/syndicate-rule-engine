@@ -49,6 +49,8 @@ class Ruleset(BaseModel):
     created_at = UnicodeAttribute(null=True, default_for_new=utc_iso)
     versions = ListAttribute(default=list)  # list of not normalized versions
     description = UnicodeAttribute(null=True)
+    # licensed only: license key -> versions from its latest successful sync
+    license_versions = MapAttribute(default=dict)
 
     customer_id_index = CustomerIdIndex()
 

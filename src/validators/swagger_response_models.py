@@ -255,6 +255,7 @@ class Event(TypedDict):
 class ServiceOperationStatus(TypedDict):
     started_at: datetime
     state: str
+    license_key: NotRequired[str]
 
 
 class LicenseAllowance(TypedDict):
@@ -717,8 +718,54 @@ class MultipleJobReportModel(BaseModel):
     next_token: str | None = None
 
 
+class ControlPlaneResourceModel(BaseModel):
+    name: str | None
+    namespace: str | None
+    node_name: str | None
+    host_ip: str | None
+    phase: str | None
+
+
+class ControlPlaneCheckModel(BaseModel):
+    check: int
+    title: str
+    rule_id: str
+    rule_name: str
+    severity: str
+    resources: list[ControlPlaneResourceModel]
+
+
+class ControlPlaneSectionModel(BaseModel):
+    name: str
+    checks: list[ControlPlaneCheckModel]
+
+
+class ControlPlaneReportContentModel(BaseModel):
+    sections: list[ControlPlaneSectionModel]
+
+
+class ControlPlaneReportModel(BaseModel):
+    job_id: str | None = None
+    platform_id: str
+    tenant_name: str
+    customer_name: str
+    format: Literal['md', 'json']
+    content: ControlPlaneReportContentModel | str | None = None
+    url: str | None = None
+    obfuscated: bool
+    dictionary_url: str | None = None
+
+
+class SingleControlPlaneReportModel(BaseModel):
+    data: ControlPlaneReportModel
+
+
 class SingleEntityReportModel(BaseModel):
     data: BaseReportEntity
+
+
+class QuestionnaireStandardsReportModel(BaseModel):
+    data: dict[str, list[str]]
 
 
 class ErrorsReportModel(BaseModel):
@@ -742,6 +789,23 @@ class MultipleReportStatusModel(BaseModel):
 class EntityResourcesReportModel(BaseModel):
     items: list[ResourcesReportItem] | None
     data: BaseReportEntity | None
+
+
+class K8sRbacReportHref(BaseReportEntity):
+    job_id: str
+    warnings: NotRequired[list[str]]
+
+
+class K8sRbacReportModel(BaseModel):
+    data: K8sRbacReportHref
+
+
+class K8sWorkloadsReportHref(BaseReportEntity):
+    job_id: NotRequired[str]
+
+
+class K8sWorkloadsReportModel(BaseModel):
+    data: K8sWorkloadsReportHref
 
 
 class JobResourcesReportModel(BaseModel):

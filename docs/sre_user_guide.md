@@ -24,6 +24,7 @@ For existing businesses, it helps inventory and assessment for their legacy infr
    - [License Management](#license-management)
 4. [Product Maintenance and Support](#product-maintenance-and-support)
    - [Product Health Check](#product-health-check)
+   - [Service Operation Status](#service-operation-status)
    - [Product Troubleshooting](#product-troubleshooting)
    - [Backup & Recovery](#backup--recovery)
    - [Upgrades and Patches](#upgrades-and-patches)
@@ -31,6 +32,7 @@ For existing businesses, it helps inventory and assessment for their legacy infr
    - [Rotating Keys & Credentials](#rotating-keys--credentials)
    - [Policies and Privileges](#policies-and-privileges)
    - [Data Encryption](#data-encryption)
+   - [API Response Headers](#api-response-headers)
 6. [Scanning and Reporting](#scanning-and-reporting)
    - [Quick Start](#quick-start)
    - [Requesting a Full Scan](#requesting-a-full-scan)
@@ -396,6 +398,7 @@ To prolong, update, or cancel an existing license, please contact the support te
 EPAM Syndicate Rule Engine includes a set of tools, checks and services that enable effective maintenance and support:
 
 - [Product Health Check](#product-health-check) -- the check of the main components status
+- [Service Operation Status](#service-operation-status) -- the results of the metrics update, metadata update and DefectDojo push operations
 - [Product Troubleshooting](#product-troubleshooting) -- the fixes for the typical possible issues
 - [Backup & Recovery](#backup--recovery) -- the recommendations on the backup and recovery approaches
 - [Upgrades and Patches](#upgrades-and-patches) -- the processes of the product updates and patches deployment
@@ -419,6 +422,26 @@ To perform the health check procedure, run:
 ```console
 syndicate re health_check
 ```
+
+## Service Operation Status
+
+Metrics update, metadata update and DefectDojo push run in the background. To
+check their results, run:
+
+```console
+syndicate re service operations status --operation metadata_update
+syndicate re service operations status --operation metrics_update --from_date 2026-12-01 --to_date 2026-12-04
+```
+
+The `--operation` option accepts `metrics_update`, `metadata_update` and
+`push_dojo`. Use `--from_date` and `--to_date` to limit the period.
+
+For `metadata_update`, the command returns one row per license with the
+license key, its update state (`SUCCESS` or `FAIL`) and the time the update of
+that license started. Metadata is updated for every license of every customer;
+the operation fails only if the update fails for all licenses, and then the
+command returns the state of the operation without license rows. For the other
+operations, the command returns the start time and state of each operation.
 
 ## Product Troubleshooting
 
@@ -530,6 +553,7 @@ EPAM Syndicate Rule Engine security includes the following keystone approaches:
 - [Rotating Keys & Credentials](#rotating-keys--credentials)
 - [Policies and Privileges](#policies-and-privileges)
 - [Data Encryption](#data-encryption)
+- [API Response Headers](#api-response-headers)
 
 Below, the details on each part are given.
 
@@ -590,6 +614,19 @@ EPAM Syndicate Rule Engine follows these encryption approaches:
 - Communication with the S.RE License Manager is encrypted
 - There is no persistent encryption for Minio and Mongo
 - Vault is sealed when the instance is stopped and unsealed when it's started
+
+## API Response Headers
+
+The S.RE API sets the following security-related response headers. Configure
+them with environment variables of the API container or with the Helm chart
+values:
+
+| Variable | Helm value | Default | Description |
+| --- | --- | --- | --- |
+| `SRE_CORS_ALLOWED_ORIGINS` | `corsAllowedOrigins` | empty | Comma-separated list of origins allowed to call the API from a browser, for example `https://ui.example.com,https://other.example.com`. If the request `Origin` is in the list, the response contains `Access-Control-Allow-Origin` with that origin and `Vary: Origin`. If the list is empty, no `Access-Control-Allow-Origin` header is returned |
+| `SRE_HSTS_HEADER` | `hstsHeader` | `max-age=31536000; includeSubDomains` | Value of the `Strict-Transport-Security` header. Set it to an empty value (`''`) to disable the header |
+
+> **Note:** Starting with version 5.23.0, the API no longer returns `Access-Control-Allow-Origin: *`. Browser applications served from another origin must be listed in `SRE_CORS_ALLOWED_ORIGINS`. The CLI and other non-browser clients are not affected.
 
 [Go to Table of Contents](#table-of-contents)
 
@@ -804,6 +841,8 @@ The inventory of each registered platform is collected together with the resourc
 syndicate re resource describe_platform --platform_id <platform_id>
 syndicate re report resource platform_latest --platform_id <platform_id> --json
 ```
+
+Each platform scan captures an immutable snapshot of the RBAC-related Kubernetes resources alongside that job's findings. The [Kubernetes RBAC Report](#kubernetes-rbac-report) uses this scan-specific pair, so later scans or inventory refreshes do not change an earlier job's report.
 
 Platforms can also be scanned on events, see [Event-Driven Scanning](#event-driven-scanning).
 
@@ -1079,6 +1118,81 @@ syndicate re report dashboard --tenant_name TENANT_1 --json
 Specify exactly one of `--job_id` or `--tenant_name`. Tenant scope uses the
 latest successful scan. The command returns a temporary download URL for the generated `.xlsx` workbook.
 
+### Kubernetes RBAC Report
+
+Shows **who can do what** in a K8S platform for each role, cluster role or binding that violates an RBAC rule in a platform scan. Findings whose rule names match after normalizing `ClusterRole` to `Role` and ignoring `_` and `-` are grouped into one table (for example, `..._in_rolebindings` and `..._in_cluster_role_bindings`). The table title joins the descriptions of all matching rules with `/`. The sheet name is the comma-separated list of the short IDs of the rules with findings in the table (for example, `ecc-k8s-001, ecc-k8s-002`, or `ecc-k8s-001` if only one matching rule has findings). Displayed rule IDs use the short `ecc-k8s-NNN` form. Each row is one subject (User, Group or ServiceAccount) combined with one rule of the role and contains:
+
+- the subject, the pods (workloads) that run under the service account, and the verbs, API groups, resources and resource names that are granted;
+- the effective namespace: the namespace of the `RoleBinding`, or `cluster-wide` for a `ClusterRoleBinding`; for an unbound Role or ClusterRole, the Role namespace or `cluster-wide`, respectively;
+- details (collapsed in Excel): the binding, the role, the namespace of the subject, pod names, and the aggregating cluster role when permissions are granted through a ClusterRole `aggregationRule`.
+
+Roles that are not bound to any subject are shown with `(not bound)`.
+
+```console
+syndicate re report rbac detailed latest --platform_id <platform_id> --json
+syndicate re report rbac detailed jobs --job_id <job_id> --json
+```
+
+`latest` returns the latest complete scan and inventory snapshot pair for the specified platform. `job` resolves the platform from the specified scan job and returns that job's pair. Each report uses findings and RBAC resources captured for the same job. The RBAC snapshot is collected only for standard (non-event-driven) scans that include RBAC rules (role, cluster role and binding rules), and only those scans update the latest pointer, after both artifacts are complete. Event-driven scans have no RBAC report: `job` returns 404 for them. RBAC snapshot collection requires the following environment variable of the executor:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SRE_ENABLE_CUSTOM_CC_PLUGINS` | not set | Enables custom Cloud Custodian resources, including `k8s.role-binding` and `k8s.cluster-role-binding`. Without it, subjects cannot be resolved |
+
+If custom plugins are disabled or roles and bindings cannot be collected, the snapshot is incomplete: the job report is not available (404) and the latest complete report remains unchanged. Pods and replica sets are optional: if they cannot be collected, the report is still built without pods and contains a warning. If a scan has no RBAC resources or bindings, the report contains a warning.
+
+The snapshot stores only the fields the report needs (names, namespaces, owners, service accounts, rules and bindings). A list that does not fit into one cell (32,767 characters) is truncated and ends with `… (+N more)`.
+
+### Kubernetes RBAC Single Pane of Glass Report
+
+The Single Pane of Glass report is a compact alternative to the detailed
+[Kubernetes RBAC Report](#kubernetes-rbac-report). It has one table with one
+row per bound subject and the columns Subject, Type, Access, Scope, and Roles.
+It includes Users, Groups, and ServiceAccounts from the scan's bindings;
+ServiceAccount names include their namespace to distinguish identities with
+the same name.
+
+```console
+syndicate re report rbac summary latest --platform_id <platform_id> --json
+syndicate re report rbac summary jobs --job_id <job_id> --json
+```
+
+### Kubernetes Workloads Report
+
+Shows the pods and workloads that violate each `k8s.pod` rule in a K8S
+platform scan. The report is available in two forms, each an `.xlsx` workbook
+that starts with an Introduction sheet describing its content:
+
+- **Detailed** (`report workloads detailed`): one sheet per pod rule, named by
+  the short rule ID (for example, `ecc-k8s-066`), sorted by that ID. Each sheet
+  starts with the rule title, the full rule ID and the severity, followed by a
+  table with the columns Pod name, Namespace, Owner kind, Owner name and
+  Matched filters (the rule filters that matched the pod).
+- **Summary** (`report workloads summary`): one Workloads sheet with one row
+  per unique workload and the columns Owner name, Owner kind, Namespace and
+  Violations. Violations lists the names of all pod rules that the workload
+  violates, without the short ID prefix.
+
+The owner is the immediate controller of the pod (`metadata.ownerReferences`):
+a ReplicaSet for Deployment pods and a Job for CronJob pods. A pod without an
+owner is shown as its own workload with the `Pod` kind. Tables have filters
+and a frozen header row. If the scan has no pod rule findings, the workbook
+says `No pod rule findings`.
+
+```console
+syndicate re report workloads detailed latest --platform_id <platform_id> --json
+syndicate re report workloads detailed jobs --job_id <job_id> --json
+syndicate re report workloads summary latest --platform_id <platform_id> --rule ecc-k8s-066 --json
+syndicate re report workloads summary jobs --job_id <job_id> --json
+```
+
+`latest` uses the latest scan results of the specified platform; `jobs` uses
+the results of the specified platform scan job. Event-driven scans have no
+workloads report: `jobs` returns 404 for them. Use `--rule` (`-r`) in either
+form to limit the report to one pod rule, given by its full name or short ID
+(case-insensitive); if the scan does not include that pod rule, the command
+returns 404.
+
 Other reports, such as `details`, `findings`, `rules`, `raw` and `digests`, are available under `syndicate re report --help`.
 
 ### Errors Report
@@ -1088,6 +1202,52 @@ If you want to look at Access Denied errors during the scan you can generate err
 ```console
 syndicate re report errors jobs --job_id d9db86d6-a8fb-4383-8204-14961a90b8d4 --error_type ACCESS
 ```
+
+### Kubernetes Control Plane Report
+
+Generate a control plane findings report for a Kubernetes platform scan by
+providing its job ID:
+
+```console
+syndicate re report findings k8s_control --job_id <job_id>
+```
+
+The corresponding API endpoint is:
+
+```http
+GET /reports/findings/jobs/{job_id}/control-plane
+```
+
+It accepts these optional query parameters:
+
+| Parameter | Values | Default | Description |
+|-----------|--------|---------|-------------|
+| `format` | `md`, `json` | `md` | Report format |
+| `href` | `true`, `false` | `false` | Return a presigned URL instead of inline JSON content |
+| `obfuscated` | `true`, `false` | `false` | Obfuscate resource details; the response may include a dictionary URL |
+
+Markdown reports are returned as a presigned download URL. JSON is returned
+inline by default; set `href=true` to receive it as a presigned download.
+The report groups checks under **API Server**, **Controller Manager**,
+**etcd** and **Scheduler**, and lists affected resources for each check.
+
+For example, request an inline JSON report:
+
+```http
+GET /reports/findings/jobs/{job_id}/control-plane?format=json
+```
+
+The CLI supports the same options:
+
+```console
+syndicate re report findings k8s_control \
+  --job_id <job_id> \
+  --format json \
+  --json
+```
+
+Use `--href` to return a presigned URL for a JSON report instead of its inline
+content, or `--obfuscated` to obfuscate resource details.
 
 ## Integrations
 
@@ -1382,11 +1542,13 @@ Permission model is aligned with the API available for managing the system. This
 | GET /reports/details/jobs/{job_id} | report:get_details | Allows to get a detailed report by job id |
 | GET /reports/details/tenants/{tenant_name}/jobs | report:get_details | Allows to get multiple detailed reports by tenant latest jobs |
 | GET /reports/findings/jobs/{job_id} | report:get_findings | Allows to get findings by job id |
+| GET /reports/findings/jobs/{job_id}/control-plane | report:get_findings | Allows to get Kubernetes control plane findings by job id |
 | GET /reports/findings/tenants/{tenant_name}/jobs | report:get_findings | Allows to get findings by latest jobs of a tenant |
 | GET /reports/compliance/jobs/{job_id} | report:get_job_compliance | Allows to get compliance report by a job |
 | GET /reports/compliance/tenants/{tenant_name} | report:get_tenant_compliance | Allows to get a compliance report by tenant |
 | GET /reports/questionnaire/jobs/{job_id} | report:get_job_questionnaire | Allows to get a standard questionnaire (xlsx) by job |
 | GET /reports/questionnaire/tenants/{tenant_name} | report:get_tenant_questionnaire | Allows to get a standard questionnaire (xlsx) by tenant |
+| GET /reports/questionnaire/standards | report:list_questionnaire_standards | Lists questionnaire standards and versions available in customer metadata, grouped by cloud/platform domain |
 | GET /reports/dashboard/jobs/{job_id} | report:get_dashboard | Generates an Excel dashboard for a scan job |
 | GET /reports/dashboard/tenants/{tenant_name} | report:get_dashboard | Generates an Excel dashboard for the latest successful tenant scan |
 | GET /reports/errors/jobs/{job_id} | report:get_job_errors | Allows to get errors occurred during a job |
@@ -1400,6 +1562,14 @@ Permission model is aligned with the API available for managing the system. This
 | POST /reports/clevel | report:post_clevel | Allows to request clevel report |
 | GET /reports/status | report:get_status | Allows to get a status of report by id |
 | GET /reports/resources/platforms/k8s/{platform_id}/state/latest | report:get_k8s_platform_latest_resources | Allows to get latest resources report by K8S platform |
+| GET /reports/rbac/platforms/k8s/{platform_id}/detailed/latest | report:get_k8s_platform_latest_rbac | Allows to get the latest RBAC ("who can do what") report by K8S platform |
+| GET /reports/rbac/detailed/jobs/{job_id} | report:get_k8s_platform_job_rbac | Allows to get the RBAC report for a K8S platform scan job |
+| GET /reports/rbac/platforms/k8s/{platform_id}/summary/latest | report:get_k8s_platform_latest_rbac | Allows to get the latest Kubernetes RBAC summary report by platform |
+| GET /reports/rbac/summary/jobs/{job_id} | report:get_k8s_platform_job_rbac | Allows to get the Kubernetes RBAC summary report for a scan job |
+| GET /reports/workloads/platforms/k8s/{platform_id}/detailed/latest | report:get_k8s_platform_latest_workloads | Allows to get the latest detailed Kubernetes workloads report by platform |
+| GET /reports/workloads/detailed/jobs/{job_id} | report:get_k8s_platform_job_workloads | Allows to get the detailed Kubernetes workloads report for a scan job |
+| GET /reports/workloads/platforms/k8s/{platform_id}/summary/latest | report:get_k8s_platform_latest_workloads | Allows to get the latest summary Kubernetes workloads report by platform |
+| GET /reports/workloads/summary/jobs/{job_id} | report:get_k8s_platform_job_workloads | Allows to get the summary Kubernetes workloads report for a scan job |
 | GET /reports/resources/tenants/{tenant_name}/state/latest | report:get_tenant_latest_resources | Allows to get latest resources report by tenant |
 | GET /reports/resources/tenants/{tenant_name}/jobs | report:get_job_resources_batch | Allows to get latest resources report by latest tenant jobs |
 | GET /reports/resources/jobs/{job_id} | report:get_job_resources | Allows to get latest resources report by job |
@@ -1467,5 +1637,6 @@ The set of provisioned services and additional features depends on the selected 
 | 1.1         | July 2024     | Minor clarifications introduced across several sections |
 | 1.2         | November 2025 | Minor changes                                           |
 | 1.3         | October 2026  | Actualized for version 5.22.0                           |
+| 1.4         | December 2026  | Actualized for version 5.23.0                           |
 
 [Go to Table of Contents](#table-of-contents)
