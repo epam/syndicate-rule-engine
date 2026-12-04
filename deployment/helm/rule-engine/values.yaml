@@ -2,8 +2,8 @@ databaseName: syndicate_rule_engine
 mongoUri:
 innerCacheTTLSeconds: '300'
 workers: 2
-memoryLimit: 2Gi # temporary limit
-memoryRequest: 256Mi
+memoryLimit: 2Gi
+memoryRequest: 512Mi
 
 service:
   type: ClusterIP
