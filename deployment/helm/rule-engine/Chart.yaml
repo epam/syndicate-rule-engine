@@ -15,11 +15,11 @@ dependencies:
     condition: minio.enabled
   - name: mongo
     repository: "s3://charts-repository/syndicate/"
-    version: "^1.2.0"
+    version: "^1.2.1"
     condition: mongo.enabled
   - name: valkey
     repository: "s3://charts-repository/syndicate/"
-    version: "^1.0.0"
+    version: "^1.0.1"
     condition: valkey.enabled
   - name: modular-service
     repository: "s3://charts-repository/syndicate/"

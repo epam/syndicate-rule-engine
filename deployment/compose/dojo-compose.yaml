@@ -101,7 +101,7 @@ services:
     networks:
       - rule-engine-net
   postgres:
-    image: postgres:16.1-alpine
+    image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: "${DD_DATABASE_NAME:-defectdojo}"
       POSTGRES_USER: "${DD_DATABASE_USER:-defectdojo}"
@@ -112,7 +112,7 @@ services:
     networks:
       - rule-engine-net
   redis:
-    image: redis:7.2.3-alpine
+    image: redis:7.2.17-alpine
     volumes:
       - defectdojo_redis:/data
     restart: always

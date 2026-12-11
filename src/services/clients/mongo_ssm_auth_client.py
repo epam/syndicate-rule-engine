@@ -154,14 +154,19 @@ class MongoAndSSMAuthClient(BaseAuthClient):
         return dct['username'], dct['version']
 
     def _gen_access_token(self, user: User) -> str:
+        claims = {
+            COGNITO_USERNAME: user.user_id,
+            COGNITO_SUB: str(user.__mongo_id__),
+            CUSTOM_CUSTOMER_ATTR: user.customer,
+            CUSTOM_TENANTS_ATTR: user.tenants or '',
+            CUSTOM_ROLE_ATTR: user.role,
+            CUSTOM_LATEST_LOGIN_ATTR: user.latest_login,
+        }
         return self.jwt_client.sign(
             claims={
-                COGNITO_USERNAME: user.user_id,
-                COGNITO_SUB: str(user.__mongo_id__),
-                CUSTOM_CUSTOMER_ATTR: user.customer,
-                CUSTOM_TENANTS_ATTR: user.tenants or '',
-                CUSTOM_ROLE_ATTR: user.role,
-                CUSTOM_LATEST_LOGIN_ATTR: user.latest_login,
+                key: value
+                for key, value in claims.items()
+                if value is not None
             },
             exp=timedelta(minutes=EXPIRATION_IN_MINUTES),
         )

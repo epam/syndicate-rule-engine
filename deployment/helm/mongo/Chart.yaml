@@ -1,6 +1,6 @@
 apiVersion: v2
-appVersion: "8.0.28"
+appVersion: "8.0.40"
 description: A Helm chart for MongoDB
 name: mongo
 type: application
-version: "1.2.0"
+version: "1.2.1"

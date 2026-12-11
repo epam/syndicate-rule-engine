@@ -256,7 +256,7 @@ services:
     networks:
       - rule-engine-net
   mongo:
-    image: ${MONGO_IMAGE:-mongo:${MONGO_VERSION:-8.0.28}}
+    image: ${MONGO_IMAGE:-mongo:${MONGO_VERSION:-8.0.40}}
     container_name: mongo
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
@@ -276,7 +276,7 @@ services:
     networks:
       - rule-engine-net
   valkey:
-    image: ${VALKEY_IMAGE:-valkey/valkey:${VALKEY_VERSION:-8.0.11-alpine}}
+    image: ${VALKEY_IMAGE:-valkey/valkey:${VALKEY_VERSION:-8.0.14-alpine}}
     container_name: valkey
     ports:
       - "6379:6379"
