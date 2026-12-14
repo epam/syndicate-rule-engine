@@ -1,6 +1,7 @@
 import click
 
 from srecli.group.report_rbac_detailed import detailed
+from srecli.group.report_rbac_graph import graph
 from srecli.group.report_rbac_summary import summary
 
 
@@ -11,3 +12,4 @@ def rbac():
 
 rbac.add_command(detailed)
 rbac.add_command(summary)
+rbac.add_command(graph)

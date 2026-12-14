@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, NotRequired
 
 from pydantic import BaseModel
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
 
 from helpers.constants import (
     HealthCheckStatus,
@@ -798,6 +798,31 @@ class K8sRbacReportHref(BaseReportEntity):
 
 class K8sRbacReportModel(BaseModel):
     data: K8sRbacReportHref
+
+
+class K8sRbacGraphRow(TypedDict):
+    subject: str
+    binding: str
+    role: str
+    scope: str
+    aggregated_via: str | None
+    workloads: list[str]
+
+
+class K8sRbacGraph(TypedDict):
+    job_id: str
+    format: str
+    url: str
+    obfuscated: bool
+    platform_id: str
+    tenant_name: str
+    customer_name: str
+    items: list[K8sRbacGraphRow]
+    warnings: NotRequired[list[str]]
+
+
+class K8sRbacGraphModel(BaseModel):
+    data: K8sRbacGraph
 
 
 class K8sWorkloadsReportHref(BaseReportEntity):

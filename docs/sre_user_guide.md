@@ -1157,6 +1157,43 @@ syndicate re report rbac summary latest --platform_id <platform_id> --json
 syndicate re report rbac summary jobs --job_id <job_id> --json
 ```
 
+### Kubernetes RBAC Relations Graph
+
+Shows how one Kubernetes object is related to other RBAC objects in the
+inventory snapshot of a scan. Specify the root object by kind, name and
+namespace. Supported kinds: `Role`, `ClusterRole`, `RoleBinding`,
+`ClusterRoleBinding`, `ServiceAccount`, `User`, `Group`, `Pod`, `Deployment`,
+`StatefulSet`, `DaemonSet` and `Job`. `--namespace` is required for namespaced
+kinds and is not allowed for `ClusterRole`, `ClusterRoleBinding`, `User` and
+`Group`.
+
+The graph contains the relations `runs as` (workload → ServiceAccount),
+`subject of` (subject → binding), `binds` (binding → role), `aggregates`
+(ClusterRole → aggregated ClusterRole) and `grants` (role → rule). The graph
+is returned as a temporary download URL, and the CLI prints a command to
+download it below a table that lists every grant path of the object: subject,
+binding, role, scope, aggregating cluster role and workloads.
+
+```console
+syndicate re report rbac graph latest --platform_id <platform_id> --kind ServiceAccount --name app --namespace team
+syndicate re report rbac graph jobs --job_id <job_id> --kind ClusterRole --name admin --format dot
+```
+
+`--format` (`-f`) selects the graph format:
+
+| Format | Description |
+| --- | --- |
+| `svg` | Default. An SVG image rendered on the server with Graphviz |
+| `dot` | Graphviz DOT source, for example to render it locally with `dot -Tpng` |
+
+The JSON response uses the standard report fields (`format`, `url`,
+`obfuscated`, `platform_id`, `tenant_name`, `customer_name` and `job_id`).
+It also includes `items`, the structured grant paths shown in the CLI table.
+
+The graph uses the same scan job and inventory snapshot as the
+[Kubernetes RBAC Report](#kubernetes-rbac-report). If the object is not found,
+the command returns 404.
+
 ### Kubernetes Workloads Report
 
 Shows the pods and workloads that violate each `k8s.pod` rule in a K8S
@@ -1566,6 +1603,8 @@ Permission model is aligned with the API available for managing the system. This
 | GET /reports/rbac/detailed/jobs/{job_id} | report:get_k8s_platform_job_rbac | Allows to get the RBAC report for a K8S platform scan job |
 | GET /reports/rbac/platforms/k8s/{platform_id}/summary/latest | report:get_k8s_platform_latest_rbac | Allows to get the latest Kubernetes RBAC summary report by platform |
 | GET /reports/rbac/summary/jobs/{job_id} | report:get_k8s_platform_job_rbac | Allows to get the Kubernetes RBAC summary report for a scan job |
+| GET /reports/rbac/platforms/k8s/{platform_id}/graph/latest | report:get_k8s_platform_latest_rbac | Allows to get the latest Kubernetes RBAC relations graph of an object by platform |
+| GET /reports/rbac/graph/jobs/{job_id} | report:get_k8s_platform_job_rbac | Allows to get the Kubernetes RBAC relations graph of an object for a scan job |
 | GET /reports/workloads/platforms/k8s/{platform_id}/detailed/latest | report:get_k8s_platform_latest_workloads | Allows to get the latest detailed Kubernetes workloads report by platform |
 | GET /reports/workloads/detailed/jobs/{job_id} | report:get_k8s_platform_job_workloads | Allows to get the detailed Kubernetes workloads report for a scan job |
 | GET /reports/workloads/platforms/k8s/{platform_id}/summary/latest | report:get_k8s_platform_latest_workloads | Allows to get the latest summary Kubernetes workloads report by platform |

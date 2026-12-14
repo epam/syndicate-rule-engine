@@ -181,6 +181,10 @@ class Endpoint(str, Enum):
         '/reports/rbac/platforms/k8s/{platform_id}/summary/latest'
     )
     REPORTS_RBAC_SUMMARY_JOB = '/reports/rbac/summary/jobs/{job_id}'
+    REPORTS_RBAC_GRAPH_LATEST = (
+        '/reports/rbac/platforms/k8s/{platform_id}/graph/latest'
+    )
+    REPORTS_RBAC_GRAPH_JOB = '/reports/rbac/graph/jobs/{job_id}'
     REPORTS_WORKLOADS_DETAILED_LATEST = (
         '/reports/workloads/platforms/k8s/{platform_id}/detailed/latest'
     )
@@ -1682,6 +1686,39 @@ K8S_RBAC_RESOURCE_TYPES = (
     *K8S_RBAC_REQUIRED_RESOURCE_TYPES,
     *K8S_RBAC_OPTIONAL_RESOURCE_TYPES,
 )
+
+
+class K8sRbacGraphKind(str, Enum):
+    """
+    Kinds of objects an RBAC relations graph can be built for
+    """
+
+    ROLE = 'Role'
+    CLUSTER_ROLE = 'ClusterRole'
+    ROLE_BINDING = 'RoleBinding'
+    CLUSTER_ROLE_BINDING = 'ClusterRoleBinding'
+    SERVICE_ACCOUNT = 'ServiceAccount'
+    USER = 'User'
+    GROUP = 'Group'
+    POD = 'Pod'
+    DEPLOYMENT = 'Deployment'
+    STATEFUL_SET = 'StatefulSet'
+    DAEMON_SET = 'DaemonSet'
+    JOB = 'Job'
+
+    @property
+    def is_namespaced(self) -> bool:
+        return self not in (
+            K8sRbacGraphKind.CLUSTER_ROLE,
+            K8sRbacGraphKind.CLUSTER_ROLE_BINDING,
+            K8sRbacGraphKind.USER,
+            K8sRbacGraphKind.GROUP,
+        )
+
+
+class K8sRbacGraphFormat(str, Enum):
+    SVG = 'svg'
+    DOT = 'dot'
 
 
 class ResourcesCollectorType(str, Enum):

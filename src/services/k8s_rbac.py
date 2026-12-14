@@ -393,6 +393,16 @@ class RbacGraph:
             result = self._workloads[key] = self._resolve_workloads(key)
         return result
 
+    def iter_pods(self) -> Iterator[tuple[str, str, str, str]]:
+        """
+        Yields (namespace, service account, pod name, workload) for every
+        pod. Workload is ``Kind/name`` of the top-level owner
+        """
+        for (namespace, sa), pods in self._pods_by_sa.items():
+            for name, owner in pods:
+                workload = self._workload_of(namespace, name, owner)
+                yield namespace, sa, name, workload
+
     def _resolve_workloads(self, key: tuple[str, str]) -> Workloads:
         pods = self._pods_by_sa.get(key)
         if not pods:

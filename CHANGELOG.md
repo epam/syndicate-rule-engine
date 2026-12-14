@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.24.0] - Unreleased
 
+### Added
+- Added the Kubernetes RBAC relations graph of a single object: `GET /reports/rbac/platforms/k8s/{platform_id}/graph/latest`, `GET /reports/rbac/graph/jobs/{job_id}` and the CLI command `sre report rbac graph latest|jobs` with `--kind`, `--name`, `--namespace` and `--format` (`svg` by default or `dot`). The response uses the standard report metadata fields and includes structured grant paths in `items`.
+- Added `graphviz` to the Rule Engine image to render the RBAC graph as SVG
+
 ### Changed
 - Updated versions of dependencies:
     - `billiard` from `~=4.2.4` to `~=4.3.2`
