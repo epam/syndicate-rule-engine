@@ -33,7 +33,7 @@ on:
       python-version:
         type: string
         required: false
-        default: '3.14'
+        default: '3.14.11'
 
 jobs:
   pytest:

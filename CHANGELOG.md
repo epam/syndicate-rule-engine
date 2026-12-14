@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.24.0] - Unreleased
+
+### Changed
+- Updated versions of dependencies:
+    - `billiard` from `~=4.2.4` to `~=4.3.2`
+    - `celery` from `~=5.6.3` to `~=5.7.0` (with the `redis` extra)
+    - `gunicorn` from `~=26.0.0` to `~=26.2.0`
+    - `jwcrypto` from `>=1.5.6,<2` to `>=1.6.3,<2`
+    - `modular-sdk` from `~=8.1.0` to `~=8.2.0`
+    - `pydantic` from `~=2.13.5` to `~=2.14.4`
+    - `redis` from `~=5.2.1` to `8.2.0` (now resolved through the `celery[redis]` extra)
+    - `python` image from `3.14` to `3.14.11`
+    - `mongo` from `8.0.28` to `8.0.40`
+    - `valkey` from `8.0.11-alpine` to `8.0.14-alpine`
+    - `redis` (DefectDojo) from `7.2.3-alpine` to `7.2.17-alpine`
+    - `postgres` (DefectDojo) from `16.1-alpine` to `16.16-alpine`
+
 ## [5.23.0] - 2026-12-04
 
 ### Added

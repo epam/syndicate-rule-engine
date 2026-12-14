@@ -42,9 +42,13 @@ minio:
 mongo:
   enabled: true
   fullnameOverride: mongo
+  image:
+    tag: 8.0.40
 valkey:
   enabled: true
   fullnameOverride: valkey
+  image:
+    tag: "8.0.14-alpine"
 modular-service:
   enabled: true
   fullnameOverride: modular-service
