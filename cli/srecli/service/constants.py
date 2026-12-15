@@ -154,6 +154,10 @@ class Endpoint(str, Enum):
         '/reports/rbac/platforms/k8s/{platform_id}/summary/latest'
     )
     REPORTS_RBAC_SUMMARY_JOB = '/reports/rbac/summary/jobs/{job_id}'
+    REPORTS_RBAC_GRAPH_LATEST = (
+        '/reports/rbac/platforms/k8s/{platform_id}/graph/latest'
+    )
+    REPORTS_RBAC_GRAPH_JOB = '/reports/rbac/graph/jobs/{job_id}'
     REPORTS_WORKLOADS_DETAILED_LATEST = (
         '/reports/workloads/platforms/k8s/{platform_id}/detailed/latest'
     )

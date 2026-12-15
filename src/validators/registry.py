@@ -54,6 +54,7 @@ from validators.swagger_request_models import (
     PlatformK8SPostModel,
     PlatformK8SPutModel,
     PlatformK8sQueryModel,
+    PlatformK8sRbacGraphGetModel,
     PlatformK8sRbacReportGetModel,
     PlatformK8sWorkloadsReportGetModel,
     PlatformK8sResourcesGetModel,
@@ -123,6 +124,7 @@ from validators.swagger_response_models import (
     ErrorsReportModel,
     EventModel,
     JobResourcesReportModel,
+    K8sRbacGraphModel,
     K8sRbacReportModel,
     K8sWorkloadsReportModel,
     MessageModel,
@@ -1358,6 +1360,28 @@ data: tuple[EndpointInfo, ...] = (
         permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_JOB,
         description='Allows to get the Kubernetes RBAC single pane of glass '
         'report for a specific scan job. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_RBAC_GRAPH_LATEST,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sRbacGraphGetModel,
+        responses=[(HTTPStatus.OK, K8sRbacGraphModel, None)],
+        permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_LATEST,
+        description='Allows to get the RBAC relations graph of one '
+        'Kubernetes object (role, binding, subject or workload) from the '
+        'latest scan of the platform as a URL to an SVG image or Graphviz '
+        'DOT source, together with a table of its grants',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_RBAC_GRAPH_JOB,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sRbacGraphGetModel,
+        responses=[(HTTPStatus.OK, K8sRbacGraphModel, None)],
+        permission=Permission.REPORT_RBAC_GET_K8S_PLATFORM_JOB,
+        description='Allows to get the RBAC relations graph of one '
+        'Kubernetes object from a specific platform scan job',
     ),
     # workloads reports
     EndpointInfo(

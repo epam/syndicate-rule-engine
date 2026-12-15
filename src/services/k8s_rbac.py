@@ -352,6 +352,16 @@ class RbacGraph:
     def aggregated_into(self, cluster_role: str) -> list[str]:
         return self._aggregated_into.get(cluster_role, [])
 
+    def aggregates(self, cluster_role: str) -> list[str]:
+        """
+        Cluster roles directly aggregated into the given one
+        """
+        return sorted(
+            child
+            for child, parents in self._aggregated_into.items()
+            if cluster_role in parents
+        )
+
     def iter_grants(self, ref: RoleRef) -> Iterator[Grant]:
         """
         Bindings that grant the given role directly or, for cluster roles,
@@ -392,6 +402,16 @@ class RbacGraph:
         if result is None:
             result = self._workloads[key] = self._resolve_workloads(key)
         return result
+
+    def iter_pods(self) -> Iterator[tuple[str, str, str, str]]:
+        """
+        Yields (namespace, service account, pod name, workload) for every
+        pod. Workload is ``Kind/name`` of the top-level owner
+        """
+        for (namespace, sa), pods in self._pods_by_sa.items():
+            for name, owner in pods:
+                workload = self._workload_of(namespace, name, owner)
+                yield namespace, sa, name, workload
 
     def _resolve_workloads(self, key: tuple[str, str]) -> Workloads:
         pods = self._pods_by_sa.get(key)

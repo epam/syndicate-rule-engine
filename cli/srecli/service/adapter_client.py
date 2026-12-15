@@ -1068,6 +1068,22 @@ class SREApiClient:
             query=sifted(kwargs),
         )
 
+    def platform_report_rbac_graph_latest(self, platform_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_RBAC_GRAPH_LATEST,
+            path_params={'platform_id': platform_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def report_rbac_graph_job(self, job_id, **kwargs):
+        return self.make_request(
+            path=Endpoint.REPORTS_RBAC_GRAPH_JOB,
+            path_params={'job_id': job_id},
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
     def platform_report_workloads_detailed_latest(self, platform_id, **kwargs):
         return self.make_request(
             path=Endpoint.REPORTS_WORKLOADS_DETAILED_LATEST,

@@ -34,6 +34,8 @@ from helpers.constants import (
     HealthCheckStatus,
     JobState,
     JobType,
+    K8sRbacGraphFormat,
+    K8sRbacGraphKind,
     Permission,
     PlatformType,
     PolicyEffect,
@@ -2091,6 +2093,37 @@ class PlatformK8sResourcesReportGetModel(BaseModel):
 
 class PlatformK8sRbacReportGetModel(BaseModel):
     pass
+
+
+class PlatformK8sRbacGraphGetModel(BaseModel):
+    kind: K8sRbacGraphKind = Field(
+        description='Kind of the object to build the relations graph for'
+    )
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ] = Field(description='Name of the object')
+    namespace: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ] = Field(
+        None,
+        description='Namespace of the object. Required for namespaced '
+        'kinds, not allowed for cluster-scoped kinds, users and groups',
+    )
+    format: K8sRbacGraphFormat = Field(
+        K8sRbacGraphFormat.SVG,
+        description='Graph format: svg (rendered image) or dot (Graphviz '
+        'source). The graph is returned as a download URL',
+    )
+
+    @model_validator(mode='after')
+    def validate_namespace(self) -> Self:
+        if self.kind.is_namespaced and not self.namespace:
+            raise ValueError(f'namespace is required for {self.kind.value}')
+        if not self.kind.is_namespaced and self.namespace:
+            raise ValueError(
+                f'namespace is not allowed for {self.kind.value}'
+            )
+        return self
 
 
 class PlatformK8sWorkloadsReportGetModel(BaseModel):

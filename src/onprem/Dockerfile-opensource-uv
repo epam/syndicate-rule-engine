@@ -22,6 +22,11 @@ FROM public.ecr.aws/docker/library/python:3.14.11-slim
 
 ARG USERNAME=sre
 
+# graphviz renders the SVG format of the K8s RBAC graph
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends graphviz && \
+    rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --gid=1337 $USERNAME && \
     useradd --system --uid=1001 --gid=1337 --no-create-home $USERNAME
 

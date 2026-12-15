@@ -432,3 +432,116 @@ def test_rbac_report_for_event_driven_job_is_not_found(
     )
     assert resp.status_int == 404
     assert 'event-driven' in resp.json['message']
+
+
+def _graph(sre_client, token, platform, job_id=None, **params):
+    return sre_client.request(
+        _url(platform, job_id, report_type='graph'),
+        auth=token,
+        data={'customer_id': platform.customer, **params},
+    )
+
+
+@pytest.mark.parametrize('job_route', (False, True), ids=('latest', 'job'))
+def test_rbac_graph_svg(
+    sre_client,
+    system_user_token,
+    k8s_platform,
+    rbac_job,
+    rbac_latest_pair,
+    job_route,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        'handlers.reports.rbac_report_handler.render_svg',
+        lambda _: b'<svg/>',
+    )
+    resp = _graph(
+        sre_client,
+        system_user_token,
+        k8s_platform,
+        rbac_job.id if job_route else None,
+        kind='ServiceAccount',
+        name='app',
+        namespace='team',
+    )
+    assert resp.status_int == 200, resp.json
+    content = resp.json['data']
+    assert content['job_id'] == rbac_job.id
+    assert content['format'] == 'svg'
+    assert content['obfuscated'] is False
+    assert content['platform_id'] == k8s_platform.id
+    assert content['tenant_name'] == k8s_platform.tenant_name
+    assert content['customer_name'] == k8s_platform.customer
+    assert 'root' not in content
+    report_id = f'job-{rbac_job.id}' if job_route else 'latest'
+    assert f'rbac-graph-platform-{k8s_platform.id}-{report_id}.svg' in unquote(
+        content['url']
+    )
+    assert requests.get(content['url']).content == b'<svg/>'
+    assert content['items'] == [
+        {
+            'subject': 'ServiceAccount:team/app',
+            'binding': 'ClusterRoleBinding:crb',
+            'role': 'ClusterRole:super',
+            'scope': 'cluster-wide',
+            'aggregated_via': None,
+            'workloads': ['Pod/app-pod'],
+        }
+    ]
+
+
+def test_rbac_graph_dot(
+    sre_client, system_user_token, k8s_platform, rbac_latest_pair
+):
+    resp = _graph(
+        sre_client,
+        system_user_token,
+        k8s_platform,
+        kind='ClusterRole',
+        name='super',
+        format='dot',
+    )
+    assert resp.status_int == 200, resp.json
+    url = resp.json['data']['url']
+    assert '.dot' in unquote(url)
+    graph = requests.get(url).text
+    assert graph.startswith('digraph rbac {')
+    assert '"ClusterRoleBinding:crb" -> "ClusterRole:super"' in graph
+
+
+@pytest.mark.parametrize(
+    'params,status',
+    (
+        ({'kind': 'ClusterRole', 'name': 'missing'}, 404),
+        ({'kind': 'ServiceAccount', 'name': 'app'}, 400),
+        ({'kind': 'ClusterRole', 'name': 'super', 'namespace': 'x'}, 400),
+        ({'kind': 'CronJob', 'name': 'x', 'namespace': 'team'}, 400),
+    ),
+    ids=('not-found', 'namespace-required', 'namespace-denied', 'bad-kind'),
+)
+def test_rbac_graph_errors(
+    sre_client,
+    system_user_token,
+    k8s_platform,
+    rbac_latest_pair,
+    params,
+    status,
+):
+    resp = _graph(sre_client, system_user_token, k8s_platform, **params)
+    assert resp.status_int == status, resp.json
+
+
+def test_rbac_graph_not_found_message_has_namespace(
+    sre_client, system_user_token, k8s_platform, rbac_latest_pair
+):
+    resp = _graph(
+        sre_client,
+        system_user_token,
+        k8s_platform,
+        kind='ServiceAccount',
+        name='app',
+        namespace='default',
+    )
+    assert resp.status_int == 404, resp.json
+    assert 'ServiceAccount default/app not found' in resp.json['message']

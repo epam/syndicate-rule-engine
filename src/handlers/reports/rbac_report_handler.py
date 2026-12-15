@@ -1,3 +1,4 @@
+import io
 import tempfile
 from http import HTTPStatus
 from typing import BinaryIO, cast
@@ -10,9 +11,14 @@ from helpers.constants import (
     Cloud,
     Endpoint,
     HTTPMethod,
+    K8sRbacGraphFormat,
     ReportFormat,
 )
-from helpers.lambda_response import build_response
+from helpers.lambda_response import (
+    ResponseFactory,
+    SREException,
+    build_response,
+)
 from helpers.log_helper import get_logger
 from models.job import Job
 from services import SP
@@ -24,13 +30,23 @@ from services.k8s_rbac import (
     build_summary_rows,
     build_tables,
 )
+from services.k8s_rbac_graph import (
+    RbacGraphRenderError,
+    build_subgraph,
+    render_dot,
+    render_svg,
+)
 from services.k8s_rbac_xlsx import RbacXlsxWriter
 from services.license_service import LicenseService
 from services.platform_service import Platform, PlatformService
 from services.report_service import ReportResponse, ReportService
 from services.resources import K8SResource, iter_rule_resource
 from services.sharding import ShardsCollection
-from validators.swagger_request_models import PlatformK8sRbacReportGetModel
+from validators.swagger_request_models import (
+    BaseModel,
+    PlatformK8sRbacGraphGetModel,
+    PlatformK8sRbacReportGetModel,
+)
 from validators.utils import validate_kwargs
 
 _LOG = get_logger(__name__)
@@ -86,6 +102,12 @@ class RbacReportHandler(AbstractHandler):
             Endpoint.REPORTS_RBAC_SUMMARY_JOB: {
                 HTTPMethod.GET: self.get_single_pane_job
             },
+            Endpoint.REPORTS_RBAC_GRAPH_LATEST: {
+                HTTPMethod.GET: self.get_graph_latest
+            },
+            Endpoint.REPORTS_RBAC_GRAPH_JOB: {
+                HTTPMethod.GET: self.get_graph_job
+            },
         }
 
     @staticmethod
@@ -112,29 +134,63 @@ class RbacReportHandler(AbstractHandler):
             )
         return findings
 
-    @validate_kwargs
-    def get_detailed_latest(
-        self, event: PlatformK8sRbacReportGetModel, platform_id: str
-    ):
+    @staticmethod
+    def _not_found(message: str) -> SREException:
+        return ResponseFactory(HTTPStatus.NOT_FOUND).message(message).exc()
+
+    def _latest_job(
+        self, event: BaseModel, platform_id: str
+    ) -> tuple[Platform, Job]:
+        """
+        Platform and its latest scan job that has an RBAC snapshot
+        """
         platform = self._platform_service.get_nullable(hash_key=platform_id)
         if not platform or (
             event.customer and platform.customer != event.customer
         ):
-            return build_response(
-                code=HTTPStatus.NOT_FOUND, content='Platform not found'
-            )
+            raise self._not_found('Platform not found')
         job_id = self._report_service.platform_latest_rbac_job_id(platform)
         if not job_id:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='No complete RBAC scan snapshot found',
-            )
+            raise self._not_found('No complete RBAC scan snapshot found')
         job = self._job_service.get_nullable(job_id)
         if not job or job.platform_id != platform.id:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='RBAC scan job not found',
+            raise self._not_found('RBAC scan job not found')
+        return platform, job
+
+    def _platform_job(
+        self, event: BaseModel, job_id: str
+    ) -> tuple[Platform, Job]:
+        job = self._job_service.get_nullable(job_id)
+        if not job or not job.is_platform_job:
+            raise self._not_found('Platform scan job not found')
+        platform = self._platform_service.get_nullable(
+            hash_key=job.platform_id
+        )
+        if not platform or (
+            event.customer and platform.customer != event.customer
+        ):
+            raise self._not_found('Platform scan job not found')
+        if job.is_ed_job:
+            raise self._not_found(
+                'RBAC report is not available for event-driven scans'
             )
+        return platform, job
+
+    def _inventory(self, platform: Platform, job: Job) -> dict[str, list]:
+        inventory = self._report_service.platform_rbac_snapshot_inventory(
+            platform, job
+        )
+        if inventory is None:
+            raise self._not_found(
+                'Complete RBAC inventory snapshot not found for scan job'
+            )
+        return inventory
+
+    @validate_kwargs
+    def get_detailed_latest(
+        self, event: PlatformK8sRbacReportGetModel, platform_id: str
+    ):
+        platform, job = self._latest_job(event, platform_id)
         return self._build_report(
             event=event,
             platform=platform,
@@ -148,27 +204,7 @@ class RbacReportHandler(AbstractHandler):
         event: PlatformK8sRbacReportGetModel,
         job_id: str,
     ):
-        job = self._job_service.get_nullable(job_id)
-        if not job or not job.is_platform_job:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='Platform scan job not found',
-            )
-        platform = self._platform_service.get_nullable(
-            hash_key=job.platform_id
-        )
-        if not platform or (
-            event.customer and platform.customer != event.customer
-        ):
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='Platform scan job not found',
-            )
-        if job.is_ed_job:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='RBAC report is not available for event-driven scans',
-            )
+        platform, job = self._platform_job(event, job_id)
         return self._build_report(
             event=event,
             platform=platform,
@@ -182,25 +218,7 @@ class RbacReportHandler(AbstractHandler):
     def get_single_pane_latest(
         self, event: PlatformK8sRbacReportGetModel, platform_id: str
     ):
-        platform = self._platform_service.get_nullable(hash_key=platform_id)
-        if not platform or (
-            event.customer and platform.customer != event.customer
-        ):
-            return build_response(
-                code=HTTPStatus.NOT_FOUND, content='Platform not found'
-            )
-        job_id = self._report_service.platform_latest_rbac_job_id(platform)
-        if not job_id:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='No complete RBAC scan snapshot found',
-            )
-        job = self._job_service.get_nullable(job_id)
-        if not job or job.platform_id != platform.id:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='RBAC scan job not found',
-            )
+        platform, job = self._latest_job(event, platform_id)
         return self._build_single_pane_report(
             platform=platform,
             job=job,
@@ -213,27 +231,7 @@ class RbacReportHandler(AbstractHandler):
         event: PlatformK8sRbacReportGetModel,
         job_id: str,
     ):
-        job = self._job_service.get_nullable(job_id)
-        if not job or not job.is_platform_job:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='Platform scan job not found',
-            )
-        platform = self._platform_service.get_nullable(
-            hash_key=job.platform_id
-        )
-        if not platform or (
-            event.customer and platform.customer != event.customer
-        ):
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='Platform scan job not found',
-            )
-        if job.is_ed_job:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content='RBAC report is not available for event-driven scans',
-            )
+        platform, job = self._platform_job(event, job_id)
         return self._build_single_pane_report(
             platform=platform,
             job=job,
@@ -241,6 +239,20 @@ class RbacReportHandler(AbstractHandler):
                 f'rbac-single-pane-platform-{platform.id}-job-{job.id}.xlsx'
             ),
         )
+
+    @validate_kwargs
+    def get_graph_latest(
+        self, event: PlatformK8sRbacGraphGetModel, platform_id: str
+    ):
+        platform, job = self._latest_job(event, platform_id)
+        return self._build_graph(
+            event=event, platform=platform, job=job, latest=True
+        )
+
+    @validate_kwargs
+    def get_graph_job(self, event: PlatformK8sRbacGraphGetModel, job_id: str):
+        platform, job = self._platform_job(event, job_id)
+        return self._build_graph(event=event, platform=platform, job=job)
 
     @staticmethod
     def _snapshot_warnings(
@@ -274,16 +286,7 @@ class RbacReportHandler(AbstractHandler):
         job: Job,
         filename: str,
     ):
-        inventory = self._report_service.platform_rbac_snapshot_inventory(
-            platform, job
-        )
-        if inventory is None:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content=(
-                    'Complete RBAC inventory snapshot not found for scan job'
-                ),
-            )
+        inventory = self._inventory(platform, job)
 
         collection = self._report_service.platform_job_collection(
             platform, job
@@ -321,6 +324,54 @@ class RbacReportHandler(AbstractHandler):
             content['warnings'] = warnings
         return build_response(content=content)
 
+    def _build_graph(
+        self,
+        *,
+        event: PlatformK8sRbacGraphGetModel,
+        platform: Platform,
+        job: Job,
+        latest: bool = False,
+    ):
+        inventory = self._inventory(platform, job)
+        graph = RbacGraph.build(inventory)
+        sg = build_subgraph(graph, event.kind, event.name, event.namespace)
+        if sg is None:
+            ref = event.name
+            if event.kind.is_namespaced:
+                ref = f'{event.namespace}/{event.name}'
+            raise self._not_found(
+                f'{event.kind.value} {ref} not found in the RBAC '
+                f'inventory snapshot of scan job {job.id}'
+            )
+        dot = render_dot(sg)
+        body = dot.encode()
+        if event.format is K8sRbacGraphFormat.SVG:
+            try:
+                body = render_svg(dot)
+            except RbacGraphRenderError as e:
+                _LOG.warning(f'Cannot render RBAC graph: {e}')
+                raise (
+                    ResponseFactory(HTTPStatus.SERVICE_UNAVAILABLE)
+                    .message(str(e))
+                    .exc()
+                )
+        report_id = 'latest' if latest else f'job-{job.id}'
+        url = self._report_service.one_time_url(
+            io.BytesIO(body),
+            f'rbac-graph-platform-{platform.id}-{report_id}.'
+            f'{event.format.value}',
+        )
+        content = ReportResponse(platform, url).dict()
+        content['format'] = event.format.value
+        content['job_id'] = job.id
+        content['items'] = [row.dto() for row in sg.sorted_rows()]
+        warnings = self._snapshot_warnings(
+            inventory, graph, include_workloads=True
+        )
+        if warnings:
+            content['warnings'] = warnings
+        return build_response(content=content)
+
     def _build_single_pane_report(
         self,
         *,
@@ -328,16 +379,7 @@ class RbacReportHandler(AbstractHandler):
         job: Job,
         filename: str,
     ):
-        inventory = self._report_service.platform_rbac_snapshot_inventory(
-            platform, job
-        )
-        if inventory is None:
-            return build_response(
-                code=HTTPStatus.NOT_FOUND,
-                content=(
-                    'Complete RBAC inventory snapshot not found for scan job'
-                ),
-            )
+        inventory = self._inventory(platform, job)
 
         graph = RbacGraph.build(inventory)
         rows = build_summary_rows(graph)
