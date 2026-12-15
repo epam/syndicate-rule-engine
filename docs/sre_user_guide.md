@@ -1188,7 +1188,9 @@ syndicate re report rbac graph jobs --job_id <job_id> --kind ClusterRole --name 
 
 The JSON response uses the standard report fields (`format`, `url`,
 `obfuscated`, `platform_id`, `tenant_name`, `customer_name` and `job_id`).
-It also includes `items`, the structured grant paths shown in the CLI table.
+It also includes `items`, the structured grant paths shown in the CLI table,
+and `warnings` about an incomplete snapshot (for example, when pods could not
+be collected). In table view, the CLI prints the warnings as a hint.
 
 The graph uses the same scan job and inventory snapshot as the
 [Kubernetes RBAC Report](#kubernetes-rbac-report). If the object is not found,

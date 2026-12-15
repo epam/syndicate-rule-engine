@@ -59,8 +59,17 @@ class TestBuildSubgraph:
             edges[('Deployment:team/app', 'ServiceAccount:team/app')]
             == EDGE_RUNS_AS
         )
-        assert sg.nodes['ClusterRole:secret-reader#0'].name == (
+        assert sg.nodes['Rule:ClusterRole:secret-reader#0'].name == (
             'get,list: secrets'
+        )
+
+    def test_aggregating_cluster_role(self, graph):  # noqa: F811
+        sg = build_subgraph(graph, Kind.CLUSTER_ROLE, 'aggregator')
+        assert (
+            edge_labels(sg)[
+                ('ClusterRole:aggregator', 'ClusterRole:secret-reader')
+            ]
+            == EDGE_AGGREGATES
         )
 
     def test_user(self, graph):  # noqa: F811
@@ -73,7 +82,7 @@ class TestBuildSubgraph:
         assert [r['subject'] for r in rows(sg)] == [
             'ServiceAccount:kube-system/admin'
         ]
-        assert 'ClusterRole:super#0' in sg.nodes
+        assert 'Rule:ClusterRole:super#0' in sg.nodes
 
     def test_workload(self, graph):  # noqa: F811
         sg = build_subgraph(graph, Kind.DEPLOYMENT, 'app', 'team')
@@ -98,7 +107,7 @@ class TestBuildSubgraph:
             ('RoleBinding:team/rb-team', 'ClusterRole:secret-reader'): 'binds',
             (
                 'ClusterRole:secret-reader',
-                'ClusterRole:secret-reader#0',
+                'Rule:ClusterRole:secret-reader#0',
             ): 'grants',
             ('ServiceAccount:team/app', 'RoleBinding:team/rb-team'): (
                 'subject of'
@@ -154,3 +163,15 @@ class TestRenderers:
         monkeypatch.setattr(k8s_rbac_graph.subprocess, 'run', run)
         assert render_svg('digraph {}') == b'<svg/>'
         assert calls == [(['dot', '-Tsvg'], b'digraph {}')]
+
+    def test_svg_failure_hides_stderr(self, monkeypatch):
+        def run(args, **kwargs):
+            raise subprocess.CalledProcessError(
+                1, args, stderr=b'Error: /srv/secret/path syntax error'
+            )
+
+        monkeypatch.setattr(k8s_rbac_graph.shutil, 'which', lambda _: 'dot')
+        monkeypatch.setattr(k8s_rbac_graph.subprocess, 'run', run)
+        with pytest.raises(RbacGraphRenderError) as e:
+            render_svg('digraph {}')
+        assert '/srv/secret/path' not in str(e.value)

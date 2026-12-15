@@ -361,7 +361,7 @@ class RbacReportHandler(AbstractHandler):
             f'rbac-graph-platform-{platform.id}-{report_id}.'
             f'{event.format.value}',
         )
-        content = ReportResponse(platform, url, fmt=ReportFormat.JSON).dict()
+        content = ReportResponse(platform, url).dict()
         content['format'] = event.format.value
         content['job_id'] = job.id
         content['items'] = [row.dto() for row in sg.sorted_rows()]

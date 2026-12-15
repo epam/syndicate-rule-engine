@@ -352,6 +352,16 @@ class RbacGraph:
     def aggregated_into(self, cluster_role: str) -> list[str]:
         return self._aggregated_into.get(cluster_role, [])
 
+    def aggregates(self, cluster_role: str) -> list[str]:
+        """
+        Cluster roles directly aggregated into the given one
+        """
+        return sorted(
+            child
+            for child, parents in self._aggregated_into.items()
+            if cluster_role in parents
+        )
+
     def iter_grants(self, ref: RoleRef) -> Iterator[Grant]:
         """
         Bindings that grant the given role directly or, for cluster roles,

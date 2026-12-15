@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from helpers.constants import K8sRbacGraphKind
+from helpers.log_helper import get_logger
 from services.k8s_rbac import (
     KIND_CLUSTER_ROLE,
     KIND_ROLE,
@@ -28,6 +29,8 @@ from services.k8s_rbac import (
     Subject,
     role_rules,
 )
+
+_LOG = get_logger(__name__)
 
 KIND_RULE = 'Rule'
 
@@ -180,9 +183,18 @@ class _Builder:
         role = _role_node(ref)
         for i, rule in enumerate(role_rules(self._graph.role(ref))):
             rule_node = Node(
-                id=f'{role.id}#{i}', kind=KIND_RULE, name=rule_title(rule)
+                id=f'{KIND_RULE}:{role.id}#{i}',
+                kind=KIND_RULE,
+                name=rule_title(rule),
             )
             self.sg.add_edge(role, rule_node, EDGE_GRANTS)
+        if ref.kind == KIND_CLUSTER_ROLE:
+            for child in self._graph.aggregates(ref.name):
+                self.sg.add_edge(
+                    role,
+                    _role_node(RoleRef(KIND_CLUSTER_ROLE, child)),
+                    EDGE_AGGREGATES,
+                )
 
     def add_subject(self, subject: Subject, workloads: bool = True) -> Node:
         node = _subject_node(subject)
@@ -232,21 +244,17 @@ class _Builder:
 
     def add_subject_grants(
         self, subject: Subject, workloads: bool = True
-    ) -> bool:
+    ) -> None:
         """
-        Adds all bindings of the subject with their roles and rules.
-        Returns False if the subject is not referenced by any binding
+        Adds all bindings of the subject with their roles and rules
         """
-        found = False
         for binding in self._graph.bindings.values():
             if subject not in binding.subjects:
                 continue
-            found = True
             self.add_grant(
                 Grant(binding), binding.role_ref, (subject,), workloads
             )
             self.add_rules(binding.role_ref)
-        return found
 
 
 def _subject_exists(graph: RbacGraph, subject: Subject) -> bool:
@@ -392,7 +400,11 @@ def render_svg(dot: str, timeout: int = SVG_RENDER_TIMEOUT) -> bytes:
     except subprocess.TimeoutExpired as e:
         raise RbacGraphRenderError('SVG rendering timed out') from e
     except subprocess.CalledProcessError as e:
+        _LOG.error(
+            f'Graphviz exited with code {e.returncode}: '
+            f'{(e.stderr or b"").decode(errors="replace")}'
+        )
         raise RbacGraphRenderError(
-            f'SVG rendering failed: {e.stderr.decode(errors="replace")}'
+            'SVG rendering failed. Use the dot format and render it locally'
         ) from e
     return result.stdout
