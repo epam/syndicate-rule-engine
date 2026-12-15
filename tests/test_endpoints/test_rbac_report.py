@@ -545,3 +545,127 @@ def test_rbac_graph_not_found_message_has_namespace(
     )
     assert resp.status_int == 404, resp.json
     assert 'ServiceAccount default/app not found' in resp.json['message']
+
+
+def _workloads_graph(sre_client, token, platform, job_id=None, **params):
+    if job_id:
+        url = f'/reports/workloads/graph/jobs/{job_id}'
+    else:
+        url = f'/reports/workloads/platforms/k8s/{platform.id}/graph/latest'
+    return sre_client.request(
+        url,
+        auth=token,
+        data={'customer_id': platform.customer, **params},
+    )
+
+
+@pytest.mark.parametrize('job_route', (False, True), ids=('latest', 'job'))
+def test_workloads_graph_svg(
+    sre_client,
+    system_user_token,
+    k8s_platform,
+    rbac_job,
+    rbac_latest_pair,
+    job_route,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        'handlers.reports.rbac_report_handler.render_svg',
+        lambda _: b'<svg/>',
+    )
+    resp = _workloads_graph(
+        sre_client,
+        system_user_token,
+        k8s_platform,
+        rbac_job.id if job_route else None,
+        kind='ServiceAccount',
+        name='app',
+        namespace='team',
+    )
+    assert resp.status_int == 200, resp.json
+    content = resp.json['data']
+    assert content['job_id'] == rbac_job.id
+    assert content['format'] == 'svg'
+    assert content['platform_id'] == k8s_platform.id
+    report_id = f'job-{rbac_job.id}' if job_route else 'latest'
+    assert (
+        f'workloads-graph-platform-{k8s_platform.id}-{report_id}.svg'
+        in unquote(content['url'])
+    )
+    assert requests.get(content['url']).content == b'<svg/>'
+    assert content['items'] == [
+        {
+            'namespace': 'team',
+            'pod': 'app-pod',
+            'service_account': 'app',
+            'workload': None,
+            'owners': [],
+        }
+    ]
+    assert 'warnings' not in content
+
+
+def test_workloads_graph_dot(
+    sre_client, system_user_token, k8s_platform, rbac_latest_pair
+):
+    resp = _workloads_graph(
+        sre_client,
+        system_user_token,
+        k8s_platform,
+        kind='Pod',
+        name='app-pod',
+        namespace='team',
+        format='dot',
+    )
+    assert resp.status_int == 200, resp.json
+    graph = requests.get(resp.json['data']['url']).text
+    assert graph.startswith('digraph workloads {')
+    assert '"Pod:team/app-pod" -> "ServiceAccount:team/app"' in graph
+
+
+@pytest.mark.parametrize(
+    'params,status',
+    (
+        ({'kind': 'Pod', 'name': 'app-pod', 'namespace': 'default'}, 404),
+        (
+            {
+                'kind': 'ServiceAccount',
+                'name': 'app',
+                'namespace': 'default',
+            },
+            404,
+        ),
+        ({'kind': 'Pod', 'name': 'app-pod'}, 400),
+        ({'kind': 'ClusterRole', 'name': 'x', 'namespace': 'team'}, 400),
+    ),
+    ids=(
+        'pod-not-found',
+        'service-account-not-used',
+        'namespace-required',
+        'bad-kind',
+    ),
+)
+def test_workloads_graph_errors(
+    sre_client,
+    system_user_token,
+    k8s_platform,
+    rbac_latest_pair,
+    params,
+    status,
+):
+    resp = _workloads_graph(
+        sre_client, system_user_token, k8s_platform, **params
+    )
+    assert resp.status_int == status, resp.json
+    if status == 404:
+        if params['kind'] == 'ServiceAccount':
+            assert (
+                'No Pods in the RBAC inventory snapshot'
+                in resp.json['message']
+            )
+            assert (
+                'were found using ServiceAccount default/app'
+                in resp.json['message']
+            )
+        else:
+            assert 'Pod default/app-pod not found' in resp.json['message']

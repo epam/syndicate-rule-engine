@@ -32,6 +32,7 @@ from services.k8s_rbac import (
 )
 from services.k8s_rbac_graph import (
     RbacGraphRenderError,
+    Subgraph,
     build_subgraph,
     render_dot,
     render_svg,
@@ -343,13 +344,42 @@ class RbacReportHandler(AbstractHandler):
                 f'{event.kind.value} {ref} not found in the RBAC '
                 f'inventory snapshot of scan job {job.id}'
             )
-        dot = render_dot(sg)
+        return self._graph_response(
+            sg,
+            fmt=event.format,
+            platform=platform,
+            job=job,
+            filename=f'rbac-graph-platform-{platform.id}',
+            latest=latest,
+            items=[row.dto() for row in sg.sorted_rows()],
+            warnings=self._snapshot_warnings(
+                inventory, graph, include_workloads=True
+            ),
+        )
+
+    def _graph_response(
+        self,
+        sg: Subgraph,
+        *,
+        fmt: K8sRbacGraphFormat,
+        platform: Platform,
+        job: Job,
+        filename: str,
+        latest: bool,
+        items: list[dict],
+        warnings: list[str],
+        graph_name: str = 'rbac',
+    ):
+        """
+        Renders the graph, uploads it and returns its download URL
+        """
+        dot = render_dot(sg, graph_name)
         body = dot.encode()
-        if event.format is K8sRbacGraphFormat.SVG:
+        if fmt is K8sRbacGraphFormat.SVG:
             try:
                 body = render_svg(dot)
             except RbacGraphRenderError as e:
-                _LOG.warning(f'Cannot render RBAC graph: {e}')
+                _LOG.warning(f'Cannot render graph: {e}')
                 raise (
                     ResponseFactory(HTTPStatus.SERVICE_UNAVAILABLE)
                     .message(str(e))
@@ -357,17 +387,12 @@ class RbacReportHandler(AbstractHandler):
                 )
         report_id = 'latest' if latest else f'job-{job.id}'
         url = self._report_service.one_time_url(
-            io.BytesIO(body),
-            f'rbac-graph-platform-{platform.id}-{report_id}.'
-            f'{event.format.value}',
+            io.BytesIO(body), f'{filename}-{report_id}.{fmt.value}'
         )
         content = ReportResponse(platform, url).dict()
-        content['format'] = event.format.value
+        content['format'] = fmt.value
         content['job_id'] = job.id
-        content['items'] = [row.dto() for row in sg.sorted_rows()]
-        warnings = self._snapshot_warnings(
-            inventory, graph, include_workloads=True
-        )
+        content['items'] = items
         if warnings:
             content['warnings'] = warnings
         return build_response(content=content)

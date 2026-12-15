@@ -36,6 +36,7 @@ from helpers.constants import (
     JobType,
     K8sRbacGraphFormat,
     K8sRbacGraphKind,
+    K8sWorkloadsGraphKind,
     Permission,
     PlatformType,
     PolicyEffect,
@@ -2124,6 +2125,23 @@ class PlatformK8sRbacGraphGetModel(BaseModel):
                 f'namespace is not allowed for {self.kind.value}'
             )
         return self
+
+
+class PlatformK8sWorkloadsGraphGetModel(BaseModel):
+    kind: K8sWorkloadsGraphKind = Field(
+        description='Kind of the object to build the workloads graph for'
+    )
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ] = Field(description='Name of the object')
+    namespace: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ] = Field(description='Namespace of the object')
+    format: K8sRbacGraphFormat = Field(
+        K8sRbacGraphFormat.SVG,
+        description='Graph format: svg (rendered image) or dot (Graphviz '
+        'source). The graph is returned as a download URL',
+    )
 
 
 class PlatformK8sWorkloadsReportGetModel(BaseModel):

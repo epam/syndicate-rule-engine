@@ -1232,6 +1232,35 @@ form to limit the report to one pod rule, given by its full name or short ID
 (case-insensitive); if the scan does not include that pod rule, the command
 returns 404.
 
+### Kubernetes Workloads Graph
+
+Shows the pods of one Kubernetes object with their owners
+(`metadata.ownerReferences`) and service accounts, for example
+Deployment → ReplicaSet → Pod → ServiceAccount. Specify the root object by
+kind, name and namespace (`--namespace` is required). Supported kinds: `Pod`,
+`ReplicaSet`, `Deployment`, `StatefulSet`, `DaemonSet`, `Job` and
+`ServiceAccount`. The graph of a pod shows its owner chain and service
+account; the graph of an owner or a service account shows all its pods.
+
+The graph contains the relations `owns` (owner → owned object) and `runs as`
+(Pod → ServiceAccount). The graph is returned as a temporary download URL,
+and the CLI prints a command to download it below a table that lists every
+pod: namespace, pod, service account, top-level workload and owner chain
+(from the closest owner).
+
+```console
+syndicate re report workloads graph latest --platform_id <platform_id> --kind Deployment --name web --namespace team
+syndicate re report workloads graph jobs --job_id <job_id> --kind Pod --name web-7d9f-abcde --namespace team --format dot
+```
+
+`--format` (`-f`) and the JSON response are the same as for the
+[Kubernetes RBAC Relations Graph](#kubernetes-rbac-relations-graph), with the
+pods in `items`. The graph uses the pods and replica sets of the RBAC
+inventory snapshot of a scan, so `latest` uses the latest scan with an RBAC
+snapshot. Owners above a ReplicaSet are resolved only for ReplicaSets (for
+example, a Job is shown without its CronJob). If the object is not found, the
+command returns 404.
+
 Other reports, such as `details`, `findings`, `rules`, `raw` and `digests`, are available under `syndicate re report --help`.
 
 ### Errors Report
@@ -1611,6 +1640,8 @@ Permission model is aligned with the API available for managing the system. This
 | GET /reports/workloads/detailed/jobs/{job_id} | report:get_k8s_platform_job_workloads | Allows to get the detailed Kubernetes workloads report for a scan job |
 | GET /reports/workloads/platforms/k8s/{platform_id}/summary/latest | report:get_k8s_platform_latest_workloads | Allows to get the latest summary Kubernetes workloads report by platform |
 | GET /reports/workloads/summary/jobs/{job_id} | report:get_k8s_platform_job_workloads | Allows to get the summary Kubernetes workloads report for a scan job |
+| GET /reports/workloads/platforms/k8s/{platform_id}/graph/latest | report:get_k8s_platform_latest_workloads | Allows to get the latest Kubernetes workloads graph of an object by platform |
+| GET /reports/workloads/graph/jobs/{job_id} | report:get_k8s_platform_job_workloads | Allows to get the Kubernetes workloads graph of an object for a scan job |
 | GET /reports/resources/tenants/{tenant_name}/state/latest | report:get_tenant_latest_resources | Allows to get latest resources report by tenant |
 | GET /reports/resources/tenants/{tenant_name}/jobs | report:get_job_resources_batch | Allows to get latest resources report by latest tenant jobs |
 | GET /reports/resources/jobs/{job_id} | report:get_job_resources | Allows to get latest resources report by job |

@@ -14,6 +14,7 @@ from handlers.reports import (
     RbacReportHandler,
     ResourceReportHandler,
     SiemPushHandler,
+    WorkloadsGraphHandler,
     WorkloadsReportHandler,
 )
 from handlers.reports.top_violations_report_handler import TopViolationsReportHandler
@@ -47,6 +48,7 @@ class ReportGenerator(ApiEventProcessorLambdaHandler):
         ResourceReportHandler,
         RbacReportHandler,
         WorkloadsReportHandler,
+        WorkloadsGraphHandler,
         JobsRulesHandler,
         DetailedReportHandler,
         DigestReportHandler,
