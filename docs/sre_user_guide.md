@@ -1240,7 +1240,10 @@ Deployment → ReplicaSet → Pod → ServiceAccount. Specify the root object by
 kind, name and namespace (`--namespace` is required). Supported kinds: `Pod`,
 `ReplicaSet`, `Deployment`, `StatefulSet`, `DaemonSet`, `Job` and
 `ServiceAccount`. The graph of a pod shows its owner chain and service
-account; the graph of an owner or a service account shows all its pods.
+account; the graph of an owner or a service account shows all its pods. The
+graph of a Deployment also shows all its ReplicaSets, including old revisions
+without pods, and the graph of a ReplicaSet shows its owner even if it has no
+pods (for example, a Deployment scaled to 0). The table lists pods only.
 
 The graph contains the relations `owns` (owner → owned object) and `runs as`
 (Pod → ServiceAccount). The graph is returned as a temporary download URL,

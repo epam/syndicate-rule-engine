@@ -99,10 +99,35 @@ def test_default_service_account_and_no_owner_chain(index):
     ]
 
 
-def test_owner_without_pods_is_found(index):
+def test_owner_without_pods_keeps_owner_edges(index):
     sg = build_workloads_subgraph(index, Kind.REPLICA_SET, 'web-old', 'team')
     assert sg.rows == []
-    assert set(sg.nodes) == {'ReplicaSet:team/web-old'}
+    assert edges(sg) == {
+        ('Deployment:team/web', 'ReplicaSet:team/web-old'): EDGE_OWNS,
+    }
+
+
+def test_deployment_shows_all_replica_sets(index):
+    sg = build_workloads_subgraph(index, Kind.DEPLOYMENT, 'web', 'team')
+    assert edges(sg)[('Deployment:team/web', 'ReplicaSet:team/web-old')] == (
+        EDGE_OWNS
+    )
+    assert [r['pod'] for r in rows(sg)] == ['web-1', 'web-2']
+
+
+def test_deployment_scaled_to_zero():
+    index = WorkloadsIndex.build(
+        {
+            REPLICA_SET: [
+                {'metadata': _meta('api-x', owner=('Deployment', 'api'))}
+            ]
+        }
+    )
+    sg = build_workloads_subgraph(index, Kind.DEPLOYMENT, 'api', 'team')
+    assert sg.rows == []
+    assert edges(sg) == {
+        ('Deployment:team/api', 'ReplicaSet:team/api-x'): EDGE_OWNS,
+    }
 
 
 @pytest.mark.parametrize(
