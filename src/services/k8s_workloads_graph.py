@@ -101,11 +101,31 @@ class WorkloadsIndex:
         Owners of the pod from the closest one to the top-level workload
         """
         _, owner = self.pods[(namespace, pod)]
+        return self._chain(namespace, owner)
+
+    def owners_of(self, namespace: str, obj: _Object) -> list[_Object]:
+        """
+        Owners of a non-pod object from the closest one to the top
+        """
+        return self._chain(namespace, self.owners.get((namespace, *obj)))
+
+    def _chain(self, namespace: str, owner: _Object | None) -> list[_Object]:
         chain: list[_Object] = []
         while owner and owner not in chain:
             chain.append(owner)
             owner = self.owners.get((namespace, *owner))
         return chain
+
+    def replica_sets_of(self, deployment: str, namespace: str) -> list[str]:
+        """
+        All replica sets of the deployment, including ones without pods
+        """
+        target = ('Deployment', deployment)
+        return sorted(
+            name
+            for (ns, kind, name), owner in self.owners.items()
+            if ns == namespace and kind == KIND_REPLICA_SET and owner == target
+        )
 
     def pods_of(
         self, kind: K8sWorkloadsGraphKind, name: str, namespace: str
@@ -141,8 +161,10 @@ def build_workloads_subgraph(
     namespace: str,
 ) -> WorkloadsSubgraph | None:
     """
-    Pods of the root object with their owner chains and service accounts.
-    None if the root object is not found
+    Pods of the root object with their owner chains and service accounts,
+    plus the owners of the root and, for a deployment, all its replica sets,
+    so roots without pods (old revisions, scaled to 0) keep their owner
+    edges. Rows contain pods only. None if the root object is not found
     """
     root = make_node(kind.value, name, namespace)
     sg = WorkloadsSubgraph(root=root)
@@ -168,4 +190,16 @@ def build_workloads_subgraph(
                 owners=tuple(f'{k}/{n}' for k, n in chain),
             )
         )
+    child = root
+    for owner_kind, owner_name in index.owners_of(
+        namespace, (kind.value, name)
+    ):
+        owner = make_node(owner_kind, owner_name, namespace)
+        sg.add_edge(owner, child, EDGE_OWNS)
+        child = owner
+    if kind is K8sWorkloadsGraphKind.DEPLOYMENT:
+        for rs in index.replica_sets_of(name, namespace):
+            sg.add_edge(
+                root, make_node(KIND_REPLICA_SET, rs, namespace), EDGE_OWNS
+            )
     return sg
