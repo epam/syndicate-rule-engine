@@ -195,6 +195,10 @@ class Endpoint(str, Enum):
         '/reports/workloads/platforms/k8s/{platform_id}/summary/latest'
     )
     REPORTS_WORKLOADS_SUMMARY_JOB = '/reports/workloads/summary/jobs/{job_id}'
+    REPORTS_WORKLOADS_GRAPH_LATEST = (
+        '/reports/workloads/platforms/k8s/{platform_id}/graph/latest'
+    )
+    REPORTS_WORKLOADS_GRAPH_JOB = '/reports/workloads/graph/jobs/{job_id}'
     REPORTS_TOP_VIOLATIONS_JOBS_JOB_ID = (
         '/reports/top/violations/jobs/{job_id}'
     )
@@ -1719,6 +1723,20 @@ class K8sRbacGraphKind(str, Enum):
 class K8sRbacGraphFormat(str, Enum):
     SVG = 'svg'
     DOT = 'dot'
+
+
+class K8sWorkloadsGraphKind(str, Enum):
+    """
+    Kinds of objects a workloads graph can be built for. All are namespaced
+    """
+
+    POD = 'Pod'
+    REPLICA_SET = 'ReplicaSet'
+    DEPLOYMENT = 'Deployment'
+    STATEFUL_SET = 'StatefulSet'
+    DAEMON_SET = 'DaemonSet'
+    JOB = 'Job'
+    SERVICE_ACCOUNT = 'ServiceAccount'
 
 
 class ResourcesCollectorType(str, Enum):

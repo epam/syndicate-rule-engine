@@ -85,29 +85,29 @@ class Node:
         return self.title.replace(' ', ':', 1)
 
 
-def _node(kind: str, name: str, namespace: str | None = None) -> Node:
+def make_node(kind: str, name: str, namespace: str | None = None) -> Node:
     key = f'{namespace}/{name}' if namespace else name
     return Node(id=f'{kind}:{key}', kind=kind, name=name, namespace=namespace)
 
 
 def _role_node(ref: RoleRef) -> Node:
-    return _node(ref.kind, ref.name, ref.namespace)
+    return make_node(ref.kind, ref.name, ref.namespace)
 
 
 def _binding_node(binding: Binding) -> Node:
-    return _node(binding.kind, binding.name, binding.namespace)
+    return make_node(binding.kind, binding.name, binding.namespace)
 
 
 def _subject_node(subject: Subject) -> Node:
     namespace = (
         subject.namespace if subject.kind == KIND_SERVICE_ACCOUNT else None
     )
-    return _node(subject.kind, subject.name, namespace)
+    return make_node(subject.kind, subject.name, namespace)
 
 
 def _workload_node(workload: str, namespace: str | None) -> Node:
     kind, _, name = workload.partition('/')
-    return _node(kind, name, namespace)
+    return make_node(kind, name, namespace)
 
 
 def rule_title(rule: RoleRule) -> str:
@@ -151,11 +151,14 @@ class GrantRow:
 
 
 @dataclass
-class RbacSubgraph:
+class Subgraph:
+    """
+    Nodes and edges around one root object. Rendered by :func:`render_dot`
+    """
+
     root: Node
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: dict[tuple[str, str], Edge] = field(default_factory=dict)
-    rows: list[GrantRow] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.nodes[self.root.id] = self.root
@@ -166,6 +169,11 @@ class RbacSubgraph:
         self.edges.setdefault(
             (source.id, target.id), Edge(source.id, target.id, label)
         )
+
+
+@dataclass
+class RbacSubgraph(Subgraph):
+    rows: list[GrantRow] = field(default_factory=list)
 
     def sorted_rows(self) -> list[GrantRow]:
         return sorted(
@@ -280,7 +288,7 @@ def build_subgraph(
     """
     if not kind.is_namespaced:
         namespace = None
-    root = _node(kind.value, name, namespace)
+    root = make_node(kind.value, name, namespace)
     builder = _Builder(graph, root)
 
     if kind in (K8sRbacGraphKind.ROLE, K8sRbacGraphKind.CLUSTER_ROLE):
@@ -350,9 +358,9 @@ def _dot_quote(value: str) -> str:
     return f'"{escaped}"'
 
 
-def render_dot(sg: RbacSubgraph) -> str:
+def render_dot(sg: Subgraph, name: str = 'rbac') -> str:
     lines = [
-        'digraph rbac {',
+        f'digraph {name} {{',
         '  rankdir=LR;',
         '  node [style=filled fontname="Helvetica" fontsize=10];',
         '  edge [fontname="Helvetica" fontsize=9];',

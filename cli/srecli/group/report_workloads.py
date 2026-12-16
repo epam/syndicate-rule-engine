@@ -1,6 +1,7 @@
 import click
 
 from srecli.group.report_workloads_detailed import detailed
+from srecli.group.report_workloads_graph import graph
 from srecli.group.report_workloads_summary import summary
 
 
@@ -11,3 +12,4 @@ def workloads():
 
 workloads.add_command(detailed)
 workloads.add_command(summary)
+workloads.add_command(graph)
