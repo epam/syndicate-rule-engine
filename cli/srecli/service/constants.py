@@ -170,6 +170,10 @@ class Endpoint(str, Enum):
         '/reports/workloads/platforms/k8s/{platform_id}/summary/latest'
     )
     REPORTS_WORKLOADS_SUMMARY_JOB = '/reports/workloads/summary/jobs/{job_id}'
+    REPORTS_WORKLOADS_GRAPH_LATEST = (
+        '/reports/workloads/platforms/k8s/{platform_id}/graph/latest'
+    )
+    REPORTS_WORKLOADS_GRAPH_JOB = '/reports/workloads/graph/jobs/{job_id}'
 
 
 LAMBDA_INVOCATION_TRACE_ID_HEADER = 'Lambda-Invocation-Trace-Id'

@@ -860,6 +860,30 @@ class K8sWorkloadsReportModel(BaseModel):
     data: K8sWorkloadsReportHref
 
 
+class K8sWorkloadsGraphRow(TypedDict):
+    namespace: str
+    pod: str
+    service_account: str
+    workload: str | None
+    owners: list[str]
+
+
+class K8sWorkloadsGraph(TypedDict):
+    job_id: str
+    format: str
+    url: str
+    obfuscated: bool
+    platform_id: str
+    tenant_name: str
+    customer_name: str
+    items: list[K8sWorkloadsGraphRow]
+    warnings: NotRequired[list[str]]
+
+
+class K8sWorkloadsGraphModel(BaseModel):
+    data: K8sWorkloadsGraph
+
+
 class JobResourcesReportModel(BaseModel):
     items: list[ResourcesReportItem]
     data: BaseReportJob | None

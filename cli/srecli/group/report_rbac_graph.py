@@ -36,12 +36,21 @@ ATTRIBUTES_ORDER = (
 )
 
 
-def _graph_options(func):
+def graph_options(kinds: tuple[str, ...], namespace_required: bool):
+    """
+    Root object and format options shared by the graph commands
+    """
+    namespace_help = 'Namespace of the root object'
+    if not namespace_required:
+        namespace_help += (
+            '. Required for namespaced kinds, not allowed for ClusterRole, '
+            'ClusterRoleBinding, User and Group'
+        )
     options = (
         click.option(
             '--kind',
             '-k',
-            type=click.Choice(KINDS),
+            type=click.Choice(kinds),
             required=True,
             help='Kind of the root Kubernetes object',
         ),
@@ -56,9 +65,8 @@ def _graph_options(func):
             '--namespace',
             '-ns',
             type=str,
-            help='Namespace of the root object. Required for namespaced '
-            'kinds, not allowed for ClusterRole, ClusterRoleBinding, '
-            'User and Group',
+            required=namespace_required,
+            help=namespace_help,
         ),
         click.option(
             '--format',
@@ -71,9 +79,13 @@ def _graph_options(func):
             'is returned as a download link',
         ),
     )
-    for option in reversed(options):
-        func = option(func)
-    return func
+
+    def decorator(func):
+        for option in reversed(options):
+            func = option(func)
+        return func
+
+    return decorator
 
 
 @click.group(name='graph')
@@ -81,12 +93,11 @@ def graph():
     """Describes Kubernetes RBAC relations graphs of a single object"""
 
 
-def _graph_view(func):
+def graph_view(func):
     """
     In table view moves the graph attributes out of the data envelope so
-    that the grants items are printed as a table, the graph url as a
-    download hint and the warnings as a hint. JSON view keeps the response
-    as is
+    that the items are printed as a table, the graph url as a download hint
+    and the warnings as a hint. JSON view keeps the response as is
     """
 
     @wraps(func)
@@ -117,9 +128,9 @@ def _graph_view(func):
 
 @graph.command(cls=ViewCommand, name='jobs')
 @build_job_id_option(required=True)
-@_graph_options
+@graph_options(KINDS, namespace_required=False)
 @cli_response(attributes_order=ATTRIBUTES_ORDER)
-@_graph_view
+@graph_view
 @presigned_url_hints_pack
 def jobs(
     ctx: ContextObj,
@@ -147,9 +158,9 @@ def jobs(
 @click.option(
     '--platform_id', '-pid', type=str, required=True, help='Platform id'
 )
-@_graph_options
+@graph_options(KINDS, namespace_required=False)
 @cli_response(attributes_order=ATTRIBUTES_ORDER)
-@_graph_view
+@graph_view
 @presigned_url_hints_pack
 def latest(
     ctx: ContextObj,

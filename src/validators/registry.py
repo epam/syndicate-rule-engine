@@ -56,6 +56,7 @@ from validators.swagger_request_models import (
     PlatformK8sQueryModel,
     PlatformK8sRbacGraphGetModel,
     PlatformK8sRbacReportGetModel,
+    PlatformK8sWorkloadsGraphGetModel,
     PlatformK8sWorkloadsReportGetModel,
     PlatformK8sResourcesGetModel,
     PlatformK8sResourcesReportGetModel,
@@ -129,6 +130,7 @@ from validators.swagger_response_models import (
     JobResourcesReportModel,
     K8sRbacGraphModel,
     K8sRbacReportModel,
+    K8sWorkloadsGraphModel,
     K8sWorkloadsReportModel,
     MessageModel,
     MultipleChronicleModel,
@@ -1482,6 +1484,29 @@ data: tuple[EndpointInfo, ...] = (
         permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_JOB,
         description='Allows to get the summary Kubernetes workloads report '
         'for a specific platform scan job. Returns a URL to an xlsx file',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_WORKLOADS_GRAPH_LATEST,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sWorkloadsGraphGetModel,
+        responses=[(HTTPStatus.OK, K8sWorkloadsGraphModel, None)],
+        permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_LATEST,
+        description='Allows to get the workloads graph of one Kubernetes '
+        'object (pod, its owner or service account) from the latest scan '
+        'of the platform: pods with their owners and service accounts as a '
+        'URL to an SVG image or Graphviz DOT source, together with a table '
+        'of the pods',
+    ),
+    EndpointInfo(
+        path=Endpoint.REPORTS_WORKLOADS_GRAPH_JOB,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.REPORT_GENERATOR,
+        request_model=PlatformK8sWorkloadsGraphGetModel,
+        responses=[(HTTPStatus.OK, K8sWorkloadsGraphModel, None)],
+        permission=Permission.REPORT_WORKLOADS_GET_K8S_PLATFORM_JOB,
+        description='Allows to get the workloads graph of one Kubernetes '
+        'object from a specific platform scan job',
     ),
     EndpointInfo(
         path=Endpoint.REPORTS_RESOURCES_TENANTS_TENANT_NAME_LATEST,
