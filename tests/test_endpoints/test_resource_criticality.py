@@ -158,7 +158,6 @@ def test_create_duplicate_rule(create_rule):
     'data',
     [
         {'tenant_name': None, 'criticality': 'HIGH', 'tags': ['a']},
-        {'description': None, 'criticality': 'HIGH', 'tags': ['a']},
         {'tags': ['a']},
         {'criticality': 'HIGH'},
         {'criticality': 'UNKNOWN', 'tags': ['a']},

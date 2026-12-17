@@ -49,10 +49,6 @@ tags_option = click.option(
 description_option = click.option(
     '--description', '-d', type=str, help='Description of the rule'
 )
-required_description_option = click.option(
-    '--description', '-d', type=str, required=True,
-    help='Description of the rule',
-)
 criticality_filter_option = click.option(
     '--criticality',
     '-c',
@@ -124,7 +120,7 @@ def describe(
 @resource_types_option
 @name_patterns_option
 @tags_option
-@required_description_option
+@description_option
 @cli_response()
 def add(
     ctx: ContextObj,
@@ -133,7 +129,7 @@ def add(
     resource_types: tuple[str, ...],
     name_patterns: tuple[str, ...],
     tags: tuple[str, ...],
-    description: str,
+    description: str | None = None,
     customer_id: str | None = None,
 ) -> SREResponse:
     """

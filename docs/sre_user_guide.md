@@ -829,7 +829,7 @@ sre resource criticality add \
   --tag env=prod
 ```
 
-Creating a rule requires a tenant, criticality and description, plus at least one matcher. Updating a rule requires its `--rule_id` and at least one field to update; omitted fields retain their existing values.
+Creating a rule requires a tenant and criticality, plus at least one matcher; `--description` is optional. Updating a rule requires its `--rule_id` and at least one field to update; omitted fields retain their existing values.
 
 **List, update and delete rules**:
 
