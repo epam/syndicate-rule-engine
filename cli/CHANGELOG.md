@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Added `sre report rbac graph latest|jobs` commands to show the Kubernetes RBAC relations graph of one object as an SVG image (default) or Graphviz DOT source download link, with a table of its grant paths
+- Added `sre resource criticality describe|add|update|delete` to manage tenant resource criticality rules
+- Added `--criticality` filtering to `sre resource describe` and `sre resource describe_platform`
 
 ## [5.23.0] - 2026-12-04
 

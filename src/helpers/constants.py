@@ -101,6 +101,8 @@ class Endpoint(str, Enum):
     INTEGRATIONS_CHRONICLE = '/integrations/chronicle'
     CREDENTIALS_ID_BINDING = '/credentials/{id}/binding'
     RESOURCES_EXCEPTIONS_ID = '/resources/exceptions/{id}'
+    RESOURCES_CRITICALITY_RULES = '/resources/criticality-rules'
+    RESOURCES_CRITICALITY_RULES_ID = '/resources/criticality-rules/{id}'
     PLATFORMS_K8S_ID_RESOURCES = '/platforms/k8s/{platform_id}/resources'
     CUSTOMERS_EXCLUDED_RULES = '/customers/excluded-rules'
     INTEGRATIONS_DEFECT_DOJO = '/integrations/defect-dojo'
@@ -1138,6 +1140,11 @@ class Permission(str, Enum):
     RESOURCES_EXCEPTIONS_UPDATE = 'resources_exceptions:update'
     RESOURCES_EXCEPTIONS_DELETE = 'resources_exceptions:delete'
 
+    RESOURCES_CRITICALITY_RULES_GET = 'resources_criticality_rules:get'
+    RESOURCES_CRITICALITY_RULES_CREATE = 'resources_criticality_rules:create'
+    RESOURCES_CRITICALITY_RULES_UPDATE = 'resources_criticality_rules:update'
+    RESOURCES_CRITICALITY_RULES_DELETE = 'resources_criticality_rules:delete'
+
     @classmethod
     def iter_enabled(cls) -> Iterator[Self]:
         """
@@ -1736,3 +1743,35 @@ class ResourceExceptionType(str, Enum):
     TAG_FILTER = 'tag_filter'
     RESOURCE = 'resource'
     ARN = 'arn'
+
+
+class ResourceCriticality(str, Enum):
+    """
+    Customer-set business criticality of a resource. Declared from the
+    highest to the lowest. UNKNOWN is used when no rule matches
+    """
+
+    VERY_HIGH = 'Very High'
+    HIGH = 'High'
+    MEDIUM = 'Medium'
+    LOW = 'Low'
+    VERY_LOW = 'Very Low'
+    UNKNOWN = 'Unknown'
+
+    @property
+    def rank(self) -> int:
+        """
+        The higher the criticality, the bigger the rank. UNKNOWN is 0
+        """
+        members = tuple(ResourceCriticality)
+        return len(members) - 1 - members.index(self)
+
+    @classmethod
+    def parse(cls, value: str | None, /) -> 'ResourceCriticality':
+        if not value:
+            return cls.UNKNOWN
+        normalized = ' '.join(value.replace('_', ' ').split()).lower()
+        for member in cls:
+            if member.value.lower() == normalized:
+                return member
+        raise ValueError(f'Invalid resource criticality: {value!r}')

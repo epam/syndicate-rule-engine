@@ -20,6 +20,7 @@ from handlers.platforms_handler import PlatformsHandler
 from handlers.policy_handler import PolicyHandler
 from handlers.rabbitmq_handler import RabbitMQHandler
 from handlers.reports import ReportStatusHandlerHandler
+from handlers.resource_criticality_handler import ResourceCriticalityHandler
 from handlers.resource_exception_handler import ResourceExceptionHandler
 from handlers.resource_handler import ResourceHandler
 from handlers.role_handler import RoleHandler
@@ -100,7 +101,8 @@ class ConfigurationApiHandler(ApiEventProcessorLambdaHandler):
         CredentialsHandler,
         ChronicleHandler,
         ResourceHandler,
-        ResourceExceptionHandler
+        ResourceExceptionHandler,
+        ResourceCriticalityHandler,
     )
 
     def __init__(self, rule_source_service: RuleSourceService):

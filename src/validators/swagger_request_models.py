@@ -42,6 +42,7 @@ from helpers.constants import (
     PolicyErrorType,
     ReportFormat,
     ReportType,
+    ResourceCriticality,
     RuleDomain,
     RuleSourceType,
     ServiceOperationType,
@@ -276,7 +277,41 @@ class JobTypesMixin(_ValidateJobTypesMixin):
         return self
 
 
-class ResourcesGetModel(BasePaginationModel):
+def _to_set(value):
+    """
+    A single query parameter comes as a string, repeated ones as a list
+    """
+    if isinstance(value, str):
+        return {value}
+    return value
+
+
+def _parse_criticalities(value):
+    if value is None:
+        return value
+    if isinstance(value, (str, ResourceCriticality)):
+        return ResourceCriticality.parse(value)
+    return {ResourceCriticality.parse(item) for item in _to_set(value)}
+
+
+class CriticalityFilterMixin(BaseModel):
+    criticality: set[ResourceCriticality] | None = Field(
+        None,
+        description='Return only resources with the given criticality. '
+        'Criticality is resolved from customer criticality rules; '
+        'resources not matched by any rule are Unknown',
+    )
+
+    @field_validator('criticality', mode='before')
+    @classmethod
+    def _parse_criticality(cls, value):
+        parsed = _parse_criticalities(value)
+        if isinstance(parsed, ResourceCriticality):
+            return {parsed}
+        return parsed
+
+
+class ResourcesGetModel(BasePaginationModel, CriticalityFilterMixin):
     tenant_name: str = Field(None)
     resource_type: str = Field(
         None,
@@ -294,7 +329,9 @@ class ResourcesArnGetModel(BaseModel):
     arn: str
 
 
-class PlatformK8sResourcesGetModel(BasePaginationModel):
+class PlatformK8sResourcesGetModel(
+    BasePaginationModel, CriticalityFilterMixin
+):
     """
     GET /platforms/k8s/{platform_id}/resources
     """
@@ -446,6 +483,127 @@ class ResourcesExceptionsPostModel(BaseModel):
                 'Only one of ARN, (location, resource_type, resource_id), or tags_filters must be specified'
             )
 
+        return self
+
+
+class ResourceCriticalityRulesGetModel(BasePaginationModel):
+    """
+    GET /resources/criticality-rules
+    """
+
+    tenant_name: str = Field(None)
+    criticality: ResourceCriticality = Field(None)
+
+    _parse_criticality = field_validator('criticality', mode='before')(
+        _parse_criticalities
+    )
+
+
+class ResourceCriticalityRulePutModel(BaseModel):
+    """
+    PUT /resources/criticality-rules/{id}. Updates supplied fields.
+    Values within one matcher are OR-ed, non-empty matchers are AND-ed
+    """
+
+    criticality: ResourceCriticality | None = Field(
+        None, description='Criticality to assign to all matched resources'
+    )
+    resource_types: set[str] | None = Field(
+        None,
+        max_length=50,
+        description='Cloud Custodian resource types with or without cloud '
+        'prefix, e.g. aws.ec2 or ec2',
+    )
+    name_patterns: set[str] | None = Field(
+        None,
+        max_length=50,
+        description='Case-insensitive glob patterns matched against resource '
+        'name (or id if the resource has no name), e.g. prod-*',
+    )
+    tags: set[str] | None = Field(
+        None,
+        max_length=50,
+        description=f'Tags (labels) in format key{TAGS_KEY_VALUE_SEPARATOR}'
+        f'value or just key to match any value',
+        examples=[['env=prod', 'critical']],
+    )
+    description: str | None = Field(None, max_length=1024)
+
+    _parse_criticality = field_validator('criticality', mode='before')(
+        _parse_criticalities
+    )
+    _to_sets = field_validator(
+        'resource_types', 'name_patterns', 'tags', mode='before'
+    )(_to_set)
+
+    @field_validator('criticality', mode='after')
+    @classmethod
+    def _validate_criticality(
+        cls, value: ResourceCriticality | None
+    ) -> ResourceCriticality | None:
+        if value is ResourceCriticality.UNKNOWN:
+            raise ValueError(
+                f'{ResourceCriticality.UNKNOWN.value} criticality cannot be '
+                f'assigned by a rule'
+            )
+        return value
+
+    @field_validator('resource_types', 'name_patterns', mode='after')
+    @classmethod
+    def _strip_values(cls, value: set[str] | None) -> set[str] | None:
+        if value is None:
+            return None
+        result = {item.strip() for item in value}
+        if '' in result:
+            raise ValueError('values must not be empty')
+        return result
+
+    @field_validator('tags', mode='after')
+    @classmethod
+    def _validate_tags(cls, value: set[str] | None) -> set[str] | None:
+        if value is None:
+            return None
+        result = set()
+        for tag in value:
+            key, sep, val = tag.partition(TAGS_KEY_VALUE_SEPARATOR)
+            key = key.strip()
+            if not key:
+                raise ValueError(f'tag key must not be empty: {tag!r}')
+            result.add(f'{key}{sep}{val.strip()}' if sep else key)
+        return result
+
+    @model_validator(mode='after')
+    def _validate_update(self) -> Self:
+        if not (
+            self.criticality is not None
+            or self.resource_types is not None
+            or self.name_patterns is not None
+            or self.tags is not None
+            or 'description' in self.model_fields_set
+        ):
+            raise ValueError(
+                'At least one update parameter must be specified'
+            )
+        return self
+
+
+class ResourceCriticalityRulePostModel(ResourceCriticalityRulePutModel):
+    """
+    POST /resources/criticality-rules
+    """
+
+    criticality: ResourceCriticality = Field(
+        description='Criticality to assign to all matched resources'
+    )
+    tenant_name: str
+
+    @model_validator(mode='after')
+    def _validate_matchers(self) -> Self:
+        if not (self.resource_types or self.name_patterns or self.tags):
+            raise ValueError(
+                'At least one of resource_types, name_patterns or tags '
+                'must be specified'
+            )
         return self
 
 

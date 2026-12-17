@@ -43,6 +43,9 @@ if TYPE_CHECKING:
     from services.report_service import ReportService
     from services.reports import ReportMetricsService
     from services.resource_exception_service import ResourceExceptionsService
+    from services.resource_criticality_service import (
+        ResourceCriticalityService,
+    )
     from services.resources_service import ResourcesService
     from services.rule_meta_service import RuleService
     from services.rule_source_service import RuleSourceService
@@ -386,6 +389,14 @@ class ServiceProvider(metaclass=SingletonMeta):
         )
 
         return ResourceExceptionsService()
+
+    @cached_property
+    def resource_criticality_service(self) -> ResourceCriticalityService:
+        from services.resource_criticality_service import (
+            ResourceCriticalityService,
+        )
+
+        return ResourceCriticalityService()
 
     @cached_property
     def service_operation_service(self) -> ServiceOperationService:

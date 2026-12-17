@@ -808,6 +808,45 @@ syndicate re tenant set_excluded_rules \
 syndicate re customer set_excluded_rules --rules ecc-aws-003
 ```
 
+## Setting Resource Criticality
+
+You can assign business criticality to the tenant's resources: `Very High`, `High`, `Medium`, `Low` or `Very Low`. A criticality rule belongs to one tenant and matches resources by any combination of:
+
+- **resource types**, with or without the cloud prefix, for example `aws.ec2` or `ec2`;
+- **name patterns**, case-insensitive glob patterns matched against the resource name (or its id if the resource has no name), for example `prod-*`;
+- **tags** (labels for Google Cloud and Kubernetes), `key=value` or just `key` to match any value.
+
+Values of one matcher are combined with OR, different matchers are combined with AND. If several rules match a resource, the highest criticality wins. Resources that no rule matches have `Unknown` criticality. Criticality is evaluated when the resources are requested, so rule changes are applied immediately.
+
+**Create a rule** (SRE CLI):
+
+```console
+sre resource criticality add \
+  --tenant_name TENANT_1 \
+  --criticality very_high \
+  --description "Production RDS databases" \
+  --resource_type aws.rds \
+  --tag env=prod
+```
+
+Creating a rule requires a tenant, criticality and description, plus at least one matcher. Updating a rule requires its `--rule_id` and at least one field to update; omitted fields retain their existing values.
+
+**List, update and delete rules**:
+
+```console
+sre resource criticality describe --tenant_name TENANT_1
+sre resource criticality update --rule_id $RULE_ID --criticality high --name_pattern "prod-*"
+sre resource criticality delete --rule_id $RULE_ID --confirm
+```
+
+When updating, a supplied matcher group replaces that group; matcher groups not supplied remain unchanged.
+
+**Get resources by criticality**: the `GET /resources`, `GET /resources/arn` and `GET /platforms/k8s/{platform_id}/resources` responses contain the `criticality` of each resource with the id of the matched rule. Use the `criticality` filter (it can be specified several times) to get only resources with the given criticality:
+
+```console
+sre resource describe --tenant_name TENANT_1 --criticality very_high --criticality high
+```
+
 ## Scanning Kubernetes Clusters
 
 Kubernetes clusters are scanned as **platforms**. A platform is bound to a tenant, which is used for licensing and reporting.
@@ -1507,6 +1546,11 @@ Permission model is aligned with the API available for managing the system. This
 | PUT /resources/exceptions/{id} | resources_exceptions:update | Allows to update a resource exception |
 | DELETE /resources/exceptions/{id} | resources_exceptions:delete | Allows to delete a resource exception |
 | GET /resources/exceptions/{id} | resources_exceptions:get | Allows to get a resource exception by id |
+| GET /resources/criticality-rules | resources_criticality_rules:get | Allows to list resource criticality rules |
+| POST /resources/criticality-rules | resources_criticality_rules:create | Allows to create a resource criticality rule for a tenant |
+| GET /resources/criticality-rules/{id} | resources_criticality_rules:get | Allows to get a resource criticality rule by id |
+| PUT /resources/criticality-rules/{id} | resources_criticality_rules:update | Allows to update a resource criticality rule |
+| DELETE /resources/criticality-rules/{id} | resources_criticality_rules:delete | Allows to delete a resource criticality rule |
 | GET /platforms/k8s | platform:query_k8 | Allows to query registered K8S platforms |
 | POST /platforms/k8s | platform:create_k8s | Allows to register K8S platform |
 | GET /platforms/k8s/{platform_id} | platform:get_k8s | Allows to get a registered K8S platform by id |

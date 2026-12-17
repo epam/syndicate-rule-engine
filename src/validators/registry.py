@@ -78,6 +78,9 @@ from validators.swagger_request_models import (
     ResourcesArnGetModel,
     ResourcesExceptionsGetModel,
     ResourcesExceptionsPostModel,
+    ResourceCriticalityRulePostModel,
+    ResourceCriticalityRulePutModel,
+    ResourceCriticalityRulesGetModel,
     ResourcesGetModel,
     ResourcesReportGetModel,
     RolePatchModel,
@@ -142,6 +145,7 @@ from validators.swagger_response_models import (
     MultiplePoliciesModel,
     MultipleReportStatusModel,
     MultipleResourcesExceptionsModel,
+    MultipleResourceCriticalityRulesModel,
     MultipleResourcesModel,
     MultipleRoleModel,
     MultipleRuleMetaUpdateModel,
@@ -180,6 +184,7 @@ from validators.swagger_response_models import (
     SinglePolicyModel,
     SingleRabbitMQModel,
     SingleResourceExceptionModel,
+    SingleResourceCriticalityRuleModel,
     SingleResourceModel,
     SingleRoleModel,
     SingleRulesetModel,
@@ -434,6 +439,58 @@ data: tuple[EndpointInfo, ...] = (
         responses=[(HTTPStatus.OK, SingleResourceExceptionModel, None)],
         permission=Permission.RESOURCES_EXCEPTIONS_GET,
         description='Allows to get a resource exception by ID',
+    ),
+    # resources criticality rules
+    EndpointInfo(
+        path=Endpoint.RESOURCES_CRITICALITY_RULES,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.CONFIGURATION_API_HANDLER,
+        request_model=ResourceCriticalityRulesGetModel,
+        responses=[
+            (HTTPStatus.OK, MultipleResourceCriticalityRulesModel, None)
+        ],
+        permission=Permission.RESOURCES_CRITICALITY_RULES_GET,
+        description='Allows to list resource criticality rules',
+    ),
+    EndpointInfo(
+        path=Endpoint.RESOURCES_CRITICALITY_RULES,
+        method=HTTPMethod.POST,
+        lambda_name=LambdaName.CONFIGURATION_API_HANDLER,
+        request_model=ResourceCriticalityRulePostModel,
+        responses=[
+            (HTTPStatus.CREATED, SingleResourceCriticalityRuleModel, None)
+        ],
+        permission=Permission.RESOURCES_CRITICALITY_RULES_CREATE,
+        description='Allows to create a resource criticality rule. All '
+        'resources of the tenant matched by the rule are considered to '
+        'have its criticality',
+    ),
+    EndpointInfo(
+        path=Endpoint.RESOURCES_CRITICALITY_RULES_ID,
+        method=HTTPMethod.GET,
+        lambda_name=LambdaName.CONFIGURATION_API_HANDLER,
+        request_model=BaseModel,
+        responses=[(HTTPStatus.OK, SingleResourceCriticalityRuleModel, None)],
+        permission=Permission.RESOURCES_CRITICALITY_RULES_GET,
+        description='Allows to get a resource criticality rule by ID',
+    ),
+    EndpointInfo(
+        path=Endpoint.RESOURCES_CRITICALITY_RULES_ID,
+        method=HTTPMethod.PUT,
+        lambda_name=LambdaName.CONFIGURATION_API_HANDLER,
+        request_model=ResourceCriticalityRulePutModel,
+        responses=[(HTTPStatus.OK, SingleResourceCriticalityRuleModel, None)],
+        permission=Permission.RESOURCES_CRITICALITY_RULES_UPDATE,
+        description='Allows to replace a resource criticality rule',
+    ),
+    EndpointInfo(
+        path=Endpoint.RESOURCES_CRITICALITY_RULES_ID,
+        method=HTTPMethod.DELETE,
+        lambda_name=LambdaName.CONFIGURATION_API_HANDLER,
+        request_model=BaseModel,
+        responses=[(HTTPStatus.NO_CONTENT, None, None)],
+        permission=Permission.RESOURCES_CRITICALITY_RULES_DELETE,
+        description='Allows to delete a resource criticality rule',
     ),
     # customers
     EndpointInfo(
