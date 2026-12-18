@@ -287,12 +287,18 @@ def _to_set(value):
     return value
 
 
+def _parse_single_criticality(value: str) -> ResourceCriticality:
+    if isinstance(value, str) and not value.strip():
+        raise ValueError('Resource criticality cannot be empty')
+    return ResourceCriticality.parse(value)
+
+
 def _parse_criticalities(value):
     if value is None:
         return value
     if isinstance(value, (str, ResourceCriticality)):
-        return ResourceCriticality.parse(value)
-    return {ResourceCriticality.parse(item) for item in _to_set(value)}
+        return _parse_single_criticality(value)
+    return {_parse_single_criticality(item) for item in _to_set(value)}
 
 
 class CriticalityFilterMixin(BaseModel):
@@ -498,6 +504,18 @@ class ResourceCriticalityRulesGetModel(BasePaginationModel):
     _parse_criticality = field_validator('criticality', mode='before')(
         _parse_criticalities
     )
+
+    @field_validator('criticality')
+    @classmethod
+    def _validate_criticality(
+        cls, value: ResourceCriticality | None
+    ) -> ResourceCriticality | None:
+        if value is ResourceCriticality.UNKNOWN:
+            raise ValueError(
+                f'Rules cannot have {ResourceCriticality.UNKNOWN.value} '
+                f'criticality'
+            )
+        return value
 
 
 class ResourceCriticalityRulePutModel(BaseModel):

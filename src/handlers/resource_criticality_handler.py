@@ -97,9 +97,11 @@ class ResourceCriticalityHandler(AbstractHandler):
             allowed.add(tenant_cloud)
         result = set()
         for rt in resource_types:
-            prefix, sep, _ = rt.partition('.')
+            prefix, sep, rest = rt.partition('.')
             if sep:
                 cloud = Cloud.parse(prefix)
+                if cloud in allowed:
+                    rt = f'{self._rs.cloud_to_prefix(cloud)}.{rest}'
             else:
                 cloud = tenant_cloud
                 if cloud:

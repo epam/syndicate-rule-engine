@@ -148,6 +148,40 @@ def test_list_rules_filter_by_criticality(
     assert [i['criticality'] for i in resp.json['items']] == ['Low']
 
 
+@pytest.mark.parametrize(
+    ('path', 'criticality'),
+    [
+        (RULES, ''),
+        (RULES, ' '),
+        (RULES, 'unknown'),
+        ('/resources', ''),
+        ('/resources', ['HIGH', '']),
+    ],
+)
+def test_criticality_filter_invalid(
+    sre_client, system_user_token, main_customer, path, criticality
+):
+    resp = sre_client.request(
+        path,
+        auth=system_user_token,
+        data={'customer_id': main_customer.name, 'criticality': criticality},
+    )
+    assert resp.status_int == 400, resp.json
+
+
+@pytest.mark.parametrize('rt', ['AWS.ec2', 'Aws.ec2', 'ec2'])
+def test_create_rule_normalizes_resource_type_prefix(create_rule, rt):
+    resp = create_rule(criticality='HIGH', resource_types=[rt])
+    assert resp.status_int == 201, resp.json
+    assert resp.json['data']['resource_types'] == ['aws.ec2']
+
+
+def test_create_rule_normalizes_k8s_alias_prefix(create_rule):
+    resp = create_rule(criticality='HIGH', resource_types=['kubernetes.pod'])
+    assert resp.status_int == 201, resp.json
+    assert resp.json['data']['resource_types'] == ['k8s.pod']
+
+
 def test_create_duplicate_rule(create_rule):
     assert create_rule(criticality='HIGH', tags=['env=prod']).status_int == 201
     resp = create_rule(criticality='LOW', tags=['env=prod'])
