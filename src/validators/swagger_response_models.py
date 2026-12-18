@@ -25,6 +25,11 @@ class BaseActivation(TypedDict):
     activated_for: NotRequired[list[str]]
 
 
+class ResourceCriticalityInfo(TypedDict):
+    value: str
+    rule_id: str | None
+
+
 class Resource(TypedDict):
     id: str
     name: str
@@ -35,8 +40,22 @@ class Resource(TypedDict):
     data: dict
     sync_date: datetime
     hash: str
+    criticality: ResourceCriticalityInfo
     platform_id: NotRequired[str]
     namespace: NotRequired[str]
+
+
+class ResourceCriticalityRule(TypedDict):
+    id: str
+    customer_name: str
+    tenant_name: str
+    criticality: str
+    resource_types: NotRequired[list[str]]
+    name_patterns: NotRequired[list[str]]
+    tags: NotRequired[list[str]]
+    description: NotRequired[str]
+    created_at: str
+    updated_at: str
 
 
 class ResourceException(TypedDict):
@@ -602,6 +621,14 @@ class MultipleResourcesExceptionsModel(BaseModel):
 
 class SingleResourceExceptionModel(BaseModel):
     data: ResourceException
+
+
+class MultipleResourceCriticalityRulesModel(BaseModel):
+    items: list[ResourceCriticalityRule]
+
+
+class SingleResourceCriticalityRuleModel(BaseModel):
+    data: ResourceCriticalityRule
 
 
 class MultipleCustomersModel(BaseModel):

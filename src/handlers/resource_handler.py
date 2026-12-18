@@ -1,8 +1,11 @@
+from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from http import HTTPStatus
 
 from modular_sdk.models.tenant import Tenant
 from modular_sdk.modular import ModularServiceProvider
+from pynamodb.pagination import ResultIterator
 
 from handlers import AbstractHandler, Mapping
 from helpers import NextToken
@@ -13,8 +16,13 @@ from helpers.regions import (
     AllRegionsWithGlobal,
     get_region_by_cloud_with_global,
 )
+from models.resource import Resource
 from services import SP
 from services.platform_service import Platform, PlatformService
+from services.resource_criticality_service import (
+    CriticalityResult,
+    ResourceCriticalityService,
+)
 from services.resources_service import ResourcesService
 from validators.swagger_request_models import (
     PlatformK8sResourcesGetModel,
@@ -25,6 +33,9 @@ from validators.utils import validate_kwargs
 
 _LOG = get_logger(__name__)
 
+# max number of resources examined by one request filtered by criticality
+CRITICALITY_FILTER_SCAN_BUDGET = 5000
+
 
 class ResourceHandler(AbstractHandler):
     def __init__(
@@ -32,10 +43,12 @@ class ResourceHandler(AbstractHandler):
         modular_service: ModularServiceProvider,
         resources_service: ResourcesService,
         platform_service: PlatformService,
+        resource_criticality_service: ResourceCriticalityService,
     ):
         self._ms = modular_service
         self._rs = resources_service
         self._ps = platform_service
+        self._rcs = resource_criticality_service
 
     @classmethod
     def build(cls):
@@ -43,6 +56,7 @@ class ResourceHandler(AbstractHandler):
             modular_service=SP.modular_client,
             resources_service=SP.resources_service,
             platform_service=SP.platform_service,
+            resource_criticality_service=SP.resource_criticality_service,
         )
 
     @property
@@ -197,7 +211,9 @@ class ResourceHandler(AbstractHandler):
             )
         return resource_type
 
-    def _build_resource_dto(self, resource):
+    def _build_resource_dto(
+        self, resource, criticality: CriticalityResult
+    ) -> dict:
         dto = {
             'id': resource.id,
             'name': resource.name,
@@ -207,6 +223,7 @@ class ResourceHandler(AbstractHandler):
             'customer_name': resource.customer_name,
             'data': resource.data,
             'sync_date': datetime.fromtimestamp(resource.sync_date),
+            'criticality': criticality.to_dict(),
         }
         if resource.arn:
             dto['arn'] = resource.arn
@@ -217,6 +234,39 @@ class ResourceHandler(AbstractHandler):
 
         return dto
 
+    def _paginate(
+        self,
+        query: Callable[..., ResultIterator[Resource]],
+        event: ResourcesGetModel | PlatformK8sResourcesGetModel,
+    ) -> tuple[list[dict], int | None]:
+        """
+        Resolves criticality of each queried resource. Criticality is not
+        persisted, so when filtering by it the resources are filtered after
+        querying: the query is continued until the page is filled or the
+        scan budget is exhausted. Next token is the number of resources
+        examined so far, so pagination stays consistent
+        """
+        resolver = self._rcs.resolver()
+        lek = NextToken.deserialize(event.next_token).value
+        if not event.criticality:
+            it = query(limit=event.limit, last_evaluated_key=lek)
+            dtos = [
+                self._build_resource_dto(r, resolver.resolve(r)) for r in it
+            ]
+            return dtos, it.last_evaluated_key
+
+        it = query(limit=None, last_evaluated_key=lek)
+        dtos = []
+        for examined, resource in enumerate(it, start=1):
+            criticality = resolver.resolve(resource)
+            if criticality.value in event.criticality:
+                dtos.append(self._build_resource_dto(resource, criticality))
+                if len(dtos) >= event.limit:
+                    break
+            if examined >= CRITICALITY_FILTER_SCAN_BUDGET:
+                break
+        return dtos, it.last_evaluated_key
+
     @validate_kwargs
     def get_resources(self, event: ResourcesGetModel):
         """
@@ -226,28 +276,22 @@ class ResourceHandler(AbstractHandler):
 
         self._validate_event(event)
 
-        resources_iterator = self._rs.get_resources(
-            id=event.id,
-            name=event.name,
-            location=event.location,
-            resource_type=event.resource_type,
-            tenant_name=event.tenant_name,
-            customer_name=event.customer_id,
-            limit=event.limit,
-            last_evaluated_key=NextToken.deserialize(event.next_token).value,
+        dtos, lek = self._paginate(
+            partial(
+                self._rs.get_resources,
+                id=event.id,
+                name=event.name,
+                location=event.location,
+                resource_type=event.resource_type,
+                tenant_name=event.tenant_name,
+                customer_name=event.customer_id,
+            ),
+            event,
         )
-
-        resource_dtos = [
-            self._build_resource_dto(resource)
-            for resource in resources_iterator
-        ]
 
         return (
             ResponseFactory()
-            .items(
-                it=resource_dtos,
-                next_token=NextToken(resources_iterator.last_evaluated_key),
-            )
+            .items(it=dtos, next_token=NextToken(lek))
             .build()
         )
 
@@ -275,28 +319,22 @@ class ResourceHandler(AbstractHandler):
             )
         resource_type = self._validate_k8s_resource_type(event.resource_type)
 
-        resources_iterator = self._rs.get_resources(
-            id=event.id,
-            name=event.name,
-            resource_type=resource_type,
-            platform_id=platform.id,
-            namespace=event.namespace,
-            customer_name=platform.customer,
-            limit=event.limit,
-            last_evaluated_key=NextToken.deserialize(event.next_token).value,
+        dtos, lek = self._paginate(
+            partial(
+                self._rs.get_resources,
+                id=event.id,
+                name=event.name,
+                resource_type=resource_type,
+                platform_id=platform.id,
+                namespace=event.namespace,
+                customer_name=platform.customer,
+            ),
+            event,
         )
-
-        resource_dtos = [
-            self._build_resource_dto(resource)
-            for resource in resources_iterator
-        ]
 
         return (
             ResponseFactory()
-            .items(
-                it=resource_dtos,
-                next_token=NextToken(resources_iterator.last_evaluated_key),
-            )
+            .items(it=dtos, next_token=NextToken(lek))
             .build()
         )
 
@@ -317,6 +355,10 @@ class ResourceHandler(AbstractHandler):
 
         return (
             ResponseFactory()
-            .data(data=self._build_resource_dto(resource))
+            .data(
+                data=self._build_resource_dto(
+                    resource, self._rcs.resolver().resolve(resource)
+                )
+            )
             .build()
         )

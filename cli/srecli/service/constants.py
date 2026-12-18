@@ -108,6 +108,8 @@ class Endpoint(str, Enum):
     INTEGRATIONS_CHRONICLE = '/integrations/chronicle'
     CREDENTIALS_ID_BINDING = '/credentials/{id}/binding'
     RESOURCES_EXCEPTIONS_ID = '/resources/exceptions/{id}'
+    RESOURCES_CRITICALITY_RULES = '/resources/criticality-rules'
+    RESOURCES_CRITICALITY_RULES_ID = '/resources/criticality-rules/{id}'
     CUSTOMERS_EXCLUDED_RULES = '/customers/excluded-rules'
     INTEGRATIONS_DEFECT_DOJO = '/integrations/defect-dojo'
     REPORTS_PUSH_DOJO_JOB_ID = '/reports/push/dojo/{job_id}'

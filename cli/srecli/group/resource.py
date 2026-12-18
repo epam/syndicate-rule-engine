@@ -4,6 +4,9 @@ from srecli.group import (
     ContextObj, ViewCommand, cli_response, next_option, build_tenant_option,
     build_limit_option,
 )
+from srecli.group.resource_criticality import (
+    criticality as criticality_group, criticality_filter_option,
+)
 from srecli.group.resource_exception import exception
 from srecli.service.adapter_client import SREResponse
 
@@ -27,6 +30,7 @@ def resource():
               help='Resource ID to filter the results')
 @click.option('--name', '-n', type=str,
               help='Resource name to filter the results')
+@criticality_filter_option
 @build_limit_option()
 @next_option
 @cli_response()
@@ -38,6 +42,7 @@ def describe(
     location: str | None = None,
     resource_id: str | None = None,
     name: str | None = None,
+    criticality: tuple[str, ...] = (),
     limit: int | None = None,
     next_token: str | None = None,
     customer_id: str | None = None,
@@ -64,6 +69,7 @@ def describe(
         location=location,
         id=resource_id,
         name=name,
+        criticality=list(criticality),
         limit=limit,
         next_token=next_token,
         customer_id=customer_id,
@@ -82,6 +88,7 @@ def describe(
               help='Resource name to filter the results')
 @click.option('--namespace', '-ns', type=str,
               help='K8S namespace to filter the results')
+@criticality_filter_option
 @build_limit_option()
 @next_option
 @cli_response()
@@ -92,6 +99,7 @@ def describe_platform(
     resource_id: str | None = None,
     name: str | None = None,
     namespace: str | None = None,
+    criticality: tuple[str, ...] = (),
     limit: int | None = None,
     next_token: str | None = None,
     customer_id: str | None = None,
@@ -108,6 +116,7 @@ def describe_platform(
         id=resource_id,
         name=name,
         namespace=namespace,
+        criticality=list(criticality),
         limit=limit,
         next_token=next_token,
         customer_id=customer_id,
@@ -115,3 +124,4 @@ def describe_platform(
 
 
 resource.add_command(exception)
+resource.add_command(criticality_group)

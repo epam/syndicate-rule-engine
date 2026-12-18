@@ -332,6 +332,9 @@ class InitMongo(ActionHandler):
         from models.resource_exception import (
             create_resource_exceptions_indexes,
         )
+        from models.resource_criticality_rule import (
+            create_resource_criticality_rules_indexes,
+        )
 
         creator = IndexesCreator(
             db=PynamoDBToPymongoAdapterSingleton.get_instance().mongo_database
@@ -345,12 +348,20 @@ class InitMongo(ActionHandler):
         resource_exceptions_indexes = create_resource_exceptions_indexes(
             PynamoDBToPymongoAdapterSingleton.get_instance().mongo_database
         )
+        _LOG.info(
+            'Creating custom indexes for SREResourceCriticalityRules '
+            'if not exist'
+        )
+        criticality_rules_indexes = create_resource_criticality_rules_indexes(
+            PynamoDBToPymongoAdapterSingleton.get_instance().mongo_database
+        )
 
         always_keep = (
             '_id_', 
             'next_run_time_1',
             *resources_indexes,
             *resource_exceptions_indexes,
+            *criticality_rules_indexes,
         )
         for model in self.models():
             _LOG.info(f'Syncing indexes for {model.Meta.table_name}')

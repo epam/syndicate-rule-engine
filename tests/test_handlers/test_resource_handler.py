@@ -8,6 +8,7 @@ from helpers.lambda_response import SREException
 from handlers.resource_handler import ResourceHandler
 from helpers.constants import Cloud, Endpoint, HTTPMethod
 from services.platform_service import Platform
+from services.resource_criticality_service import UNKNOWN_CRITICALITY
 from validators.swagger_request_models import (
     PlatformK8sResourcesGetModel,
     ResourcesGetModel,
@@ -107,6 +108,7 @@ def resource_handler(
         modular_service=mock_modular_service,
         resources_service=mock_resources_service,
         platform_service=mock_platform_service,
+        resource_criticality_service=Mock(),
     )
 
 
@@ -347,7 +349,9 @@ def test_build_resource_dto_includes_k8s_fields(resource_handler):
     resource.platform_id = 'platform-1'
     resource.namespace = 'kube-system'
 
-    dto = resource_handler._build_resource_dto(resource)
+    dto = resource_handler._build_resource_dto(
+        resource, UNKNOWN_CRITICALITY
+    )
 
     assert dto['platform_id'] == 'platform-1'
     assert dto['namespace'] == 'kube-system'
@@ -369,7 +373,9 @@ def test_build_resource_dto_omits_empty_k8s_fields(resource_handler):
     resource.platform_id = None
     resource.namespace = None
 
-    dto = resource_handler._build_resource_dto(resource)
+    dto = resource_handler._build_resource_dto(
+        resource, UNKNOWN_CRITICALITY
+    )
 
     assert dto['arn'] == 'arn:aws:ec2:::i-1'
     assert 'platform_id' not in dto

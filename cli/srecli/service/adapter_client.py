@@ -1326,6 +1326,50 @@ class SREApiClient:
             query=sifted({'customer_id': customer_id}),
         )
 
+    def resource_criticality_rule_get(self, **kwargs) -> SREResponse:
+        return self.make_request(
+            path=Endpoint.RESOURCES_CRITICALITY_RULES,
+            method=HTTPMethod.GET,
+            query=sifted(kwargs),
+        )
+
+    def resource_criticality_rule_get_by_id(
+        self, rule_id: str, customer_id: str | None = None
+    ) -> SREResponse:
+        return self.make_request(
+            path=Endpoint.RESOURCES_CRITICALITY_RULES_ID,
+            method=HTTPMethod.GET,
+            path_params={'id': rule_id},
+            query=sifted({'customer_id': customer_id}),
+        )
+
+    def resource_criticality_rule_add(self, **kwargs) -> SREResponse:
+        return self.make_request(
+            path=Endpoint.RESOURCES_CRITICALITY_RULES,
+            method=HTTPMethod.POST,
+            data=sifted(kwargs),
+        )
+
+    def resource_criticality_rule_update(
+        self, rule_id: str, **kwargs
+    ) -> SREResponse:
+        return self.make_request(
+            path=Endpoint.RESOURCES_CRITICALITY_RULES_ID,
+            method=HTTPMethod.PUT,
+            path_params={'id': rule_id},
+            data=sifted(kwargs),
+        )
+
+    def resource_criticality_rule_delete(
+        self, rule_id: str, customer_id: str | None = None
+    ) -> SREResponse:
+        return self.make_request(
+            path=Endpoint.RESOURCES_CRITICALITY_RULES_ID,
+            method=HTTPMethod.DELETE,
+            path_params={'id': rule_id},
+            query=sifted({'customer_id': customer_id}),
+        )
+
     def dojo_add(self, **kwargs):
         return self.make_request(
             path=Endpoint.INTEGRATIONS_DEFECT_DOJO,
