@@ -13,7 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `graphviz` to the Rule Engine image to render the RBAC graph as SVG
 - Added `GET|POST /resources/criticality-rules` and `GET|PUT|DELETE /resources/criticality-rules/{id}` to manage tenant resource criticality rules
 - Added resource criticality details and filtering to `GET /resources`, `GET /resources/arn` and `GET /platforms/k8s/{platform_id}/resources`
-- Added centralized validation of special characters for all API requests
+- Added centralized validation of special characters for all API requests:
+    - Flag C0/C1 control characters, except tab, line feed and carriage return.
+    - Flag invisible/bidirectional Unicode characters, including zero-width and direction-override characters.
+    - Flag object keys beginning with `$` or containing NUL.
+    - Enforce limits: 32 nesting levels, 256 KiB per string, 10,000 items per collection, and 256 characters per key.
+    - Skip character checks on values under fields whose names look like secrets; size limits still apply.
+    - `POST /event` is exempt from the control/invisible-character rules.
 
 ### Changed
 - Updated versions of dependencies:
