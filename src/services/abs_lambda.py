@@ -44,6 +44,13 @@ from services.rbac_service import (
     MCPUserContext,
 )
 from services.setting_service import SettingsService
+from validators.sanitization import (
+    ALL_RULES,
+    ValidationMode,
+    escape_for_log,
+    find_violations,
+    get_mode,
+)
 
 
 if TYPE_CHECKING:
@@ -255,6 +262,57 @@ class ApiGatewayEventProcessor(AbstractEventProcessor):
             'additional_kwargs': dict(),
             'headers': event['headers']
         }, context
+
+
+class InputSanitizationEventProcessor(AbstractEventProcessor):
+    """
+    Centralized check of special characters, Mongo operator keys and size
+    limits for body, query and path parameters of each API request. Must
+    follow ApiGatewayEventProcessor. Behaviour depends on
+    SRE_INPUT_VALIDATION_MODE: "report" logs violations, "enforce" returns
+    400, "off" disables the check
+    """
+    __slots__ = '_exemptions',
+
+    def __init__(
+        self,
+        exemptions: dict[tuple[Endpoint, HTTPMethod], frozenset] | None = None,
+    ):
+        self._exemptions = exemptions or {}
+
+    def __call__(self, event: ProcessedEvent, context: RequestContext
+                 ) -> tuple[ProcessedEvent, RequestContext]:
+        mode = get_mode()
+        if mode == ValidationMode.OFF:
+            return event, context
+        rules = ALL_RULES - self._exemptions.get(
+            (event['resource'], event['method']), frozenset()
+        )
+        violations = []
+        for part in ('path_params', 'query', 'body'):
+            violations.extend(
+                find_violations(event.get(part) or {}, (part,), rules)
+            )
+        if not violations:
+            return event, context
+        for v in violations:
+            _LOG.warning(
+                f'Input validation ({mode}): {v.rule} at '
+                f'{escape_for_log(v.location)} for '
+                f'{event["method"]} {escape_for_log(event["path"])}'
+            )
+        if mode == ValidationMode.ENFORCE:
+            # same location format as request model validation errors
+            raise ResponseFactory(HTTPStatus.BAD_REQUEST).errors(
+                [
+                    {
+                        'location': list(v.location[1:]),
+                        'description': v.description,
+                    }
+                    for v in violations
+                ]
+            ).exc()
+        return event, context
 
 
 class RestrictCustomerEventProcessor(AbstractEventProcessor):
