@@ -1495,12 +1495,18 @@ Permission model is aligned with the API available for managing the system. This
 | **Endpoint** | **Permission** | **Description** |
 |--------------|----------------|-----------------|
 | POST /signup | - | Registers a new API user, creates a new customer and admin role for that user |
-| POST /signin | - | Allows log in and receive access and refresh tokens |
+| POST /signin | - | Allows log in and receive access and refresh tokens; rate-limited by username and client IP |
 | POST /refresh | - | Allows to refresh the access token |
 | GET /health | - | Performs all available health checks |
 | GET /health/{id} | - | Performs a specific health check by its id |
 | GET /doc | - | Swagger UI with the API documentation |
 | GET /doc/swagger.json | - | OpenAPI specification |
+
+Failed sign-in attempts are counted independently by username and client IP.
+Five failures within 15 minutes trigger a 15-minute cooldown; throttled
+requests return HTTP 429 with `Retry-After`. When deployed behind a reverse
+proxy, configure `SRE_TRUSTED_PROXY_CIDRS` with the proxy CIDRs before relying
+on forwarded client addresses.
 
 {{ pagebreak }}
 

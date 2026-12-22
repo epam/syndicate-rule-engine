@@ -17,6 +17,7 @@ x-rule-engine-env: &rule-engine-env
   SRE_VAULT_TOKEN: "${SRE_VAULT_TOKEN:-token}"
   SRE_MONGO_URI: "${SRE_MONGO_URI:-mongodb://mongouser:${MONGO_INITDB_ROOT_PASSWORD:-mongopassword}@mongo:27017/}"
   SRE_MONGO_DB_NAME: "${SRE_MONGO_DB_NAME:-syndicate-rule-engine}"
+  SRE_TRUSTED_PROXY_CIDRS: "${SRE_TRUSTED_PROXY_CIDRS:-}"
   SRE_ENABLE_CUSTOM_CC_PLUGINS: "${SRE_ENABLE_CUSTOM_CC_PLUGINS:-true}"
   MODULAR_SDK_SERVICE_MODE: docker
   MODULAR_SDK_MONGO_DB_NAME: "${SRE_MONGO_DB_NAME:-syndicate-rule-engine}"

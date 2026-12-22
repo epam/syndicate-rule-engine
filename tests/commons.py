@@ -171,6 +171,7 @@ class SREClient:
         auth: str | None = None,
         data: dict | None = None,
         headers: dict | None = None,
+        extra_environ: dict | None = None,
     ) -> TestResponse:
         method = method.lower()
         assert method in ('get', 'post', 'put', 'delete', 'patch')
@@ -185,16 +186,24 @@ class SREClient:
         if auth:
             req_headers['Authorization'] = auth
 
+        environ = {'REMOTE_ADDR': '127.0.0.1'}
+        environ.update(extra_environ or {})
+
         if method == 'get':
             return self._app.get(
                 path,
                 params=data,
                 headers=req_headers or None,
+                extra_environ=environ,
                 expect_errors=True,
             )
         # post, put, patch, delete
         return getattr(self._app, f'{method}_json')(
-            path, data, headers=req_headers or None, expect_errors=True
+            path,
+            data,
+            headers=req_headers or None,
+            extra_environ=environ,
+            expect_errors=True,
         )
 
 

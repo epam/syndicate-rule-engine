@@ -225,6 +225,7 @@ data: tuple[EndpointInfo, ...] = (
         request_model=SignInPostModel,
         responses=[
             (HTTPStatus.OK, SignInModel, None),
+            (HTTPStatus.TOO_MANY_REQUESTS, MessageModel, None),
             (HTTPStatus.UNAUTHORIZED, MessageModel, None),
         ],
         auth=False,

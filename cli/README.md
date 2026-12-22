@@ -19,6 +19,7 @@ Python `>=3.14` is required. From the root of the repository:
 
 The password is requested interactively if `--password` is omitted. Other basic commands:
 
+- Sign-in is rate-limited by username and client IP: after 5 failed attempts within 15 minutes, sign-in is blocked for 15 minutes (`429 Too Many Requests` with `Retry-After`).
 - `sre whoami` - shows the current user
 - `sre show_config` - shows the CLI configuration
 - `sre health_check` - checks the availability of Syndicate Rule Engine components
