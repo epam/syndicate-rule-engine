@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import click
 from srecli import __version__
 from srecli.group import (
@@ -33,6 +35,27 @@ from srecli.service.logger import get_logger
 
 
 _LOG = get_logger(__name__)
+
+PASSWORD_EXPIRATION_WARNING_DAYS = 7
+
+
+def _password_expiration_warning(expiration: str | None) -> str | None:
+    if not expiration:
+        return None
+    try:
+        dt = datetime.fromisoformat(expiration)
+    except ValueError:
+        _LOG.warning(f'Invalid password expiration date: {expiration}')
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    now = datetime.now(UTC)
+    if dt - now > timedelta(days=PASSWORD_EXPIRATION_WARNING_DAYS):
+        return None
+    return (
+        f'Your password expires on {dt.strftime("%Y-%m-%d %H:%M %Z")}. '
+        f'Change it with `syndicate re users change_password`'
+    )
 
 
 @click.group(name='sre')
@@ -99,12 +122,19 @@ def login(ctx: ContextObj, username: str, password: str, **kwargs):
     except Exception:
         # If revalidation fails, continue - cached value will be used
         _LOG.debug('Could not revalidate system customer name after login', exc_info=True)
-    
-    return response('Great! The sre cli tool access token has been saved')
+
+    message = 'Great! The sre cli tool access token has been saved'
+    if warning := _password_expiration_warning(
+        resp.data.get('password_expiration_date')
+    ):
+        message = f'{message}. {warning}'
+    return response(message)
 
 
 @sre.command(cls=ViewCommand, name='whoami')
-@cli_response(attributes_order=('username', 'customer', 'role', 'latest_login'))
+@cli_response(attributes_order=(
+    'username', 'customer', 'role', 'latest_login', 'password_expiration_date'
+))
 def whoami(ctx: ContextObj, customer_id: str):
     """
     Returns information about the current user

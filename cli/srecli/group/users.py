@@ -1,12 +1,42 @@
 import click
 
-from srecli.group import ContextObj, ViewCommand, cli_response, limit_option, \
-    next_option
+from srecli.group import (
+    ContextObj,
+    ViewCommand,
+    cli_response,
+    limit_option,
+    next_option,
+)
+from srecli.service.adapter_client import SREResponse
 
 
 @click.group(name='users')
 def users():
     """Manages Rule Engine users. Only for system customer"""
+
+
+def _add_temporary_password_warning(resp: SREResponse) -> SREResponse:
+    if not resp.ok or not isinstance(resp.data, dict):
+        return resp
+    user = resp.data.get('data')
+    if not isinstance(user, dict):
+        return resp
+    expiration = user.get('password_expiration_date')
+    if not expiration:
+        return resp
+    hints = resp.hints or []
+    resp.hints = [
+        *hints,
+        {
+            'index': len(hints),
+            'title': 'Temporary password',
+            'description': (
+                'Ask the user to change this temporary password before '
+                f'{expiration}.'
+            ),
+        },
+    ]
+    return resp
 
 
 @users.command(cls=ViewCommand, name='describe')
@@ -33,21 +63,23 @@ def describe(ctx: ContextObj, username, limit, next_token, customer_id):
               help='Username to create user')
 @click.option('--password', '-p', type=str,
               required=True, hide_input=True, prompt=True,
-              help='New user password')
+              help='Temporary password; the user should change it before it expires')
 @click.option('--role_name', '-rn', type=str, required=True,
               help='Role to assign to this user. It should exist inside the '
                    'customer')
 @cli_response()
 def create(ctx: ContextObj, username, password, role_name, customer_id):
     """
-    Creates a new user
+    Creates a new user with a temporary password. The user should change it
+    before it expires.
     """
-    return ctx['api_client'].create_user(
+    resp = ctx['api_client'].create_user(
         username=username,
         password=password,
         customer_id=customer_id,
         role_name=role_name,
     )
+    return _add_temporary_password_warning(resp)
 
 
 @users.command(cls=ViewCommand, name='update')
@@ -100,7 +132,8 @@ def delete(ctx: ContextObj, username, confirm: bool, customer_id):
 @cli_response()
 def change_password(ctx: ContextObj, password, customer_id):
     """
-    Changes password for your user
+    Changes password for your user. The new password must differ from the
+    current one. You must log in again after the change
     """
     return ctx['api_client'].reset_password(
         new_password=password,

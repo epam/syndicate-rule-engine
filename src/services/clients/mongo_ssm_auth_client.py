@@ -15,6 +15,7 @@ from helpers.constants import (
     CUSTOM_ROLE_ATTR,
     CUSTOM_TENANTS_ATTR,
     PRIVATE_KEY_SECRET_NAME,
+    SYSTEM_USER,
     Env,
 )
 from helpers.lambda_response import ResponseFactory
@@ -37,6 +38,35 @@ EXPIRATION_IN_MINUTES = 60
 
 TOKEN_EXPIRED_MESSAGE = 'The incoming token has expired'
 UNAUTHORIZED_MESSAGE = 'Unauthorized'
+PASSWORD_EXPIRED_MESSAGE = (
+    'Password has expired. Ask your administrator to reset it'
+)
+
+
+def _expiration_days(env: Env) -> int:
+    """
+    Returns the number of days from the given env. Falls back to the env's
+    default if the value is invalid. Value <= 0 means "never expires"
+    """
+    try:
+        return env.as_int()
+    except RuntimeError:
+        _LOG.warning(
+            f'Invalid value of {env.value}. Using default: {env.default}'
+        )
+        return int(env.default)
+
+
+def is_password_expiration_enabled() -> bool:
+    return _expiration_days(Env.USER_PASSWORD_EXPIRATION_DAYS) > 0
+
+
+def is_password_expired(user: User) -> bool:
+    if not is_password_expiration_enabled() or user.user_id == SYSTEM_USER:
+        return False
+    if not user.password_expiration_date:
+        return False
+    return utc_datetime(user.password_expiration_date) <= utc_datetime()
 
 
 class MongoAndSSMUsersIterator(UsersIterator):
@@ -106,15 +136,51 @@ class MongoAndSSMAuthClient(BaseAuthClient):
         )
         return MongoAndSSMUsersIterator(it)
 
-    def set_user_password(self, username: str, password: str) -> bool:
+    @staticmethod
+    def _password_expiration_date(
+        username: str, temporary: bool = False
+    ) -> str | None:
+        """
+        Returns ISO date when a password that is being set now expires.
+        None means that the password never expires
+        """
+        if not is_password_expiration_enabled() or username == SYSTEM_USER:
+            return None
+        if temporary:
+            days = _expiration_days(Env.USER_TEMP_PASSWORD_EXPIRATION_DAYS)
+            if days <= 0:
+                days = _expiration_days(Env.USER_PASSWORD_EXPIRATION_DAYS)
+        else:
+            days = _expiration_days(Env.USER_PASSWORD_EXPIRATION_DAYS)
+        return utc_iso(utc_datetime() + timedelta(days=days))
+
+    def set_user_password(
+        self, username: str, password: str, temporary: bool = False
+    ) -> bool:
+        expiration = self._password_expiration_date(username, temporary)
+        if expiration:
+            exp_action = User.password_expiration_date.set(expiration)
+        else:
+            exp_action = User.password_expiration_date.remove()
         User(user_id=username).update(
             actions=[
                 User.password.set(
                     bcrypt.hashpw(password.encode(), bcrypt.gensalt())
-                )
+                ),
+                exp_action,
             ]
         )
+        # revoke the existing sessions, the user must log in again
+        self.refresh_col.delete_one({'_id': username})
         return True
+
+    def verify_password(self, username: str, password: str) -> bool:
+        user = User.get_nullable(hash_key=username)
+        if not user or not user.password:
+            return False
+        return bcrypt.checkpw(
+            password=password.encode(), hashed_password=user.password
+        )
 
     @staticmethod
     def _update_password_attr(user: User, password: str):
@@ -183,6 +249,23 @@ class MongoAndSSMAuthClient(BaseAuthClient):
         if not check:
             _LOG.info('Invalid password provided by user')
             return
+        if is_password_expired(user_item):
+            _LOG.warning(f'Password of user {username} has expired')
+            self.refresh_col.delete_one({'_id': username})
+            raise (
+                ResponseFactory(HTTPStatus.UNAUTHORIZED)
+                .message(PASSWORD_EXPIRED_MESSAGE)
+                .exc()
+            )
+        if not user_item.password_expiration_date:
+            # users created before password expiration was introduced
+            expiration = self._password_expiration_date(username)
+            if expiration:
+                _LOG.info(f'Setting password expiration for {username}')
+                user_item.update(
+                    actions=[User.password_expiration_date.set(expiration)]
+                )
+                user_item.password_expiration_date = expiration
         token = self._gen_access_token(user_item)
 
         rt_version = self._gen_refresh_token_version()
@@ -202,7 +285,14 @@ class MongoAndSSMAuthClient(BaseAuthClient):
             'id_token': token,
             'refresh_token': refresh_token,
             'expires_in': EXPIRATION_IN_MINUTES * 60,
+            'password_expiration_date': self._expiration_to_show(user_item),
         }
+
+    @staticmethod
+    def _expiration_to_show(user: User) -> str | None:
+        if not is_password_expiration_enabled() or user.user_id == SYSTEM_USER:
+            return None
+        return user.password_expiration_date
 
     def refresh_token(self, refresh_token: str) -> AuthenticationResult | None:
         _LOG.info('Starting on-prem refresh token flow')
@@ -227,6 +317,15 @@ class MongoAndSSMAuthClient(BaseAuthClient):
             )
             self.refresh_col.delete_one({'_id': username})
             return
+        user_item = User.get_nullable(hash_key=username)
+        if not user_item:
+            _LOG.warning('User does not exist anymore. Cannot refresh')
+            self.refresh_col.delete_one({'_id': username})
+            return
+        if is_password_expired(user_item):
+            _LOG.warning(f'Password of user {username} has expired')
+            self.refresh_col.delete_one({'_id': username})
+            return
         rt_version = self._gen_refresh_token_version()
         self.refresh_col.replace_one(
             {'_id': username},
@@ -236,11 +335,11 @@ class MongoAndSSMAuthClient(BaseAuthClient):
             upsert=True,
         )
 
-        user_item = User.get_nullable(hash_key=username)
         return {
             'id_token': self._gen_access_token(user_item),
             'refresh_token': self._gen_refresh_token(username, rt_version),
             'expires_in': EXPIRATION_IN_MINUTES * 60,
+            'password_expiration_date': self._expiration_to_show(user_item),
         }
 
     def signup_user(
@@ -249,13 +348,16 @@ class MongoAndSSMAuthClient(BaseAuthClient):
         password: str,
         customer: str | None = None,
         role: str | None = None,
+        temporary: bool = False,
     ) -> UserWrapper:
         created_at = utc_datetime()
+        expiration = self._password_expiration_date(username, temporary)
         user = User(
             user_id=username,
             customer=customer,
             role=role,
             created_at=utc_iso(created_at),
+            password_expiration_date=expiration,
         )
         self._update_password_attr(user, password)
         user.save()
@@ -264,6 +366,9 @@ class MongoAndSSMAuthClient(BaseAuthClient):
             customer=customer,
             role=role,
             created_at=created_at,
+            password_expiration_date=utc_datetime(expiration)
+            if expiration
+            else None,
         )
 
     def decode_token(self, token: str) -> dict:

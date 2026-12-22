@@ -564,10 +564,44 @@ The following tools and approaches are applied for keys rotation within the solu
 ### Rotate your S.RE user's password
 
 ```console
-syndicate re whoami # returns the current user. You should be logged in.
+syndicate re whoami # returns the current user and the password expiration date. You should be logged in.
 syndicate re users change_password --password $NEW_PASSWORD
 syndicate re login --username $USERNAME --password $NEW_PASSWORD
 ```
+
+The new password must differ from the current one. Changing the password
+revokes the user's refresh tokens, so log in again.
+
+#### Password expiration
+
+S.RE user passwords expire. After a password expires, `syndicate re login`
+fails with `Password has expired` and the access token cannot be refreshed.
+`syndicate re login` warns 7 days before expiration.
+
+- A password that a user sets for themselves is valid for
+  `SRE_USER_PASSWORD_EXPIRATION_DAYS` days (default `90`).
+- A password that an admin sets for another user is temporary. It is valid
+  for `SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS` days (default `5`), and the
+  user must change it with `syndicate re users change_password`. The CLI
+  warns after user creation and shows the expiration date.
+- Users created before this feature get an expiration date on their next
+  login.
+- The `system_user` service account is exempt.
+- Set `SRE_USER_PASSWORD_EXPIRATION_DAYS` to `0` to disable expiration.
+
+An admin resets an expired password:
+
+```console
+syndicate re users update --username $USERNAME --password $TEMP_PASSWORD
+```
+
+Configure the periods with the API container environment variables or with
+the Helm chart values:
+
+| Variable | Helm value | Default | Description |
+| --- | --- | --- | --- |
+| `SRE_USER_PASSWORD_EXPIRATION_DAYS` | `userPasswordExpirationDays` | `90` | Number of days a password is valid after the user sets it. `0` disables password expiration |
+| `SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS` | `userTempPasswordExpirationDays` | `5` | Number of days a password set by an admin for another user is valid |
 
 ### Rotate your Modular Service user's password
 
@@ -1495,7 +1529,7 @@ Permission model is aligned with the API available for managing the system. This
 | DELETE /users/{username} | users:delete | Allows to delete a specific user |
 | GET /users | users:describe | Allows to list API users |
 | GET /users/whoami | users:get_caller | Allows to describe the user making this call |
-| POST /users/reset-password | users:reset_password | Allows to change your password |
+| POST /users/reset-password | users:reset_password | Allows to change your password. The old password is required |
 
 {{ pagebreak }}
 

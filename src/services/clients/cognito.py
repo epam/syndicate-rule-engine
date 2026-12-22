@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Iterator, TYPE_CHECKING
-from typing_extensions import Self, TypedDict
+from typing_extensions import NotRequired, Self, TypedDict
 
 from helpers.time_helper import utc_datetime, utc_iso
 
@@ -17,11 +17,13 @@ class UserWrapper:
         'role',
         'latest_login',
         'created_at',
+        'password_expiration_date',
     )
 
     def __init__(self, username: str, customer: str | None = None,
                  role: str | None = None, latest_login: datetime | None = None,
-                 created_at: datetime | None = None, sub: str | None = None):
+                 created_at: datetime | None = None, sub: str | None = None,
+                 password_expiration_date: datetime | None = None):
         """
         Sub is not used currently, so it's not important. Username represents
         user id
@@ -37,6 +39,7 @@ class UserWrapper:
         self.role = role
         self.latest_login = latest_login
         self.created_at = created_at
+        self.password_expiration_date = password_expiration_date
         self.id = sub
 
     @classmethod
@@ -47,6 +50,9 @@ class UserWrapper:
         ca = None
         if user.created_at:
             ca = utc_datetime(user.created_at)
+        ped = None
+        if user.password_expiration_date:
+            ped = utc_datetime(user.password_expiration_date)
         return cls(
             sub=str(user.__mongo_id__),
             username=user.user_id,
@@ -54,6 +60,7 @@ class UserWrapper:
             role=user.role,
             latest_login=ll,
             created_at=ca,
+            password_expiration_date=ped,
         )
 
     def get_dto(self) -> dict:
@@ -64,6 +71,9 @@ class UserWrapper:
             'latest_login': utc_iso(
                 self.latest_login) if self.latest_login else None,
             'created_at': utc_iso(self.created_at) if self.created_at else None,
+            'password_expiration_date': utc_iso(
+                self.password_expiration_date
+            ) if self.password_expiration_date else None,
         }
 
 
@@ -81,6 +91,7 @@ class AuthenticationResult(TypedDict):
     id_token: str
     refresh_token: str | None
     expires_in: int
+    password_expiration_date: NotRequired[str | None]
 
 
 class BaseAuthClient(ABC):
@@ -95,7 +106,15 @@ class BaseAuthClient(ABC):
         pass
 
     @abstractmethod
-    def set_user_password(self, username: str, password: str) -> bool:
+    def set_user_password(self, username: str, password: str,
+                          temporary: bool = False) -> bool:
+        """
+        Sets a new password and its expiration date. Temporary passwords
+        (set by an admin for another user) expire sooner
+        """
+
+    @abstractmethod
+    def verify_password(self, username: str, password: str) -> bool:
         pass
 
     @abstractmethod
@@ -122,7 +141,7 @@ class BaseAuthClient(ABC):
     @abstractmethod
     def signup_user(self, username: str, password: str,
                     customer: str | None = None, role: str | None = None,
-                    ) -> UserWrapper:
+                    temporary: bool = False) -> UserWrapper:
         pass
 
     def does_user_exist(self, username: str) -> bool:

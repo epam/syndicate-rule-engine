@@ -223,9 +223,13 @@ data: tuple[EndpointInfo, ...] = (
         method=HTTPMethod.POST,
         lambda_name=LambdaName.API_HANDLER,
         request_model=SignInPostModel,
-        responses=[(HTTPStatus.OK, SignInModel, None)],
+        responses=[
+            (HTTPStatus.OK, SignInModel, None),
+            (HTTPStatus.UNAUTHORIZED, MessageModel, None),
+        ],
         auth=False,
-        description='Allows log in and receive access and refresh tokens',
+        description='Allows log in and receive access and refresh tokens. '
+        'Returns 401 if the password has expired',
     ),
     EndpointInfo(
         path=Endpoint.REFRESH,
@@ -1778,7 +1782,8 @@ data: tuple[EndpointInfo, ...] = (
             (HTTPStatus.CONFLICT, MessageModel, None),
         ],
         permission=Permission.USERS_CREATE,
-        description='Allows to create a new API user',
+        description='Allows to create a new API user. The password is '
+        'temporary and must be changed by the user before it expires',
     ),
     EndpointInfo(
         path=Endpoint.USERS_USERNAME,
@@ -1787,7 +1792,8 @@ data: tuple[EndpointInfo, ...] = (
         request_model=UserPatchModel,
         responses=[(HTTPStatus.OK, SingleUserModel, None)],
         permission=Permission.USERS_UPDATE,
-        description='Allows to update a specific user',
+        description='Allows to update a specific user. A password set '
+        'for another user is temporary and resets its expiration',
     ),
     EndpointInfo(
         path=Endpoint.USERS_USERNAME,
@@ -1821,9 +1827,13 @@ data: tuple[EndpointInfo, ...] = (
         method=HTTPMethod.POST,
         lambda_name=LambdaName.API_HANDLER,
         request_model=UserResetPasswordModel,
-        responses=[(HTTPStatus.NO_CONTENT, None, None)],
+        responses=[
+            (HTTPStatus.NO_CONTENT, None, None),
+            (HTTPStatus.BAD_REQUEST, MessageModel, None),
+        ],
         permission=Permission.USERS_RESET_PASSWORD,
-        description='Allows to change you password',
+        description='Allows to change your password. The new password must '
+        'differ from the current one',
     ),
     EndpointInfo(
         path=Endpoint.INTEGRATIONS_CHRONICLE,

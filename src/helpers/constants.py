@@ -240,6 +240,8 @@ MCP_USER_CONTEXT_HEADER = 'X-Mcp-User-Context'
 MCP_JWT_KEY_SSM_NAME = 'cs_mcp_jwt_key'
 
 DEFAULT_SYSTEM_CUSTOMER: str = 'CUSTODIAN_SYSTEM'
+# service account created by `main.py init`. Its password never expires
+SYSTEM_USER: str = 'system_user'
 DEFAULT_RULES_METADATA_REPO_ACCESS_SSM_NAME = (
     'custodian.rules-metadata-repo-access'
 )
@@ -751,6 +753,21 @@ class Env(EnvEnum):
     SYSTEM_USER_PASSWORD = (
         'SRE_SYSTEM_USER_PASSWORD',
         ('CAAS_SYSTEM_USER_PASSWORD',),
+    )
+
+    # users password expiration. Number of days a password is valid after
+    # it is set by the user himself. "0" disables password expiration
+    USER_PASSWORD_EXPIRATION_DAYS = (
+        'SRE_USER_PASSWORD_EXPIRATION_DAYS',
+        (),
+        '90',
+    )
+    # number of days a password set by an admin for another user is valid.
+    # The user must change it within this period
+    USER_TEMP_PASSWORD_EXPIRATION_DAYS = (
+        'SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS',
+        (),
+        '5',
     )
 
     # Celery

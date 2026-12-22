@@ -73,6 +73,8 @@ values. Pass them with `--set` or a values file during `helm install` or
 |---|---|---|---|
 | `corsAllowedOrigins` | `SRE_CORS_ALLOWED_ORIGINS` | `''` | Comma-separated list of origins allowed to call the API from a browser, e.g. `https://ui.example.com,https://other.example.com`. Empty means that no `Access-Control-Allow-Origin` header is returned |
 | `hstsHeader` | `SRE_HSTS_HEADER` | `max-age=31536000; includeSubDomains` | Value of the `Strict-Transport-Security` header. Set to `''` to disable the header |
+| `userPasswordExpirationDays` | `SRE_USER_PASSWORD_EXPIRATION_DAYS` | `90` | Number of days a password is valid after the user sets it. `0` disables password expiration |
+| `userTempPasswordExpirationDays` | `SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS` | `5` | Number of days a password set by an admin for another user is valid |
 
 Since 5.23.0, the API no longer returns `Access-Control-Allow-Origin: *`, so
 browser applications served from another origin must be listed in

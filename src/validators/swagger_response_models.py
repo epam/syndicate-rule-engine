@@ -519,6 +519,7 @@ class User(TypedDict):
     role: str | None
     latest_login: datetime | None
     created_at: datetime | None
+    password_expiration_date: datetime | None
 
 
 class RawReportItem(TypedDict):
@@ -605,6 +606,8 @@ class SignInModel(BaseModel):
     access_token: str  # actually it's Congito's id_token
     refresh_token: str
     expires_in: int
+    # absent if password expiration is disabled
+    password_expiration_date: datetime | None = None
 
 
 class MultipleResourcesModel(BaseModel):

@@ -89,6 +89,14 @@ env:
     value: {{ .Values.logLevel }}
   - name: SRE_INPUT_VALIDATION_MODE
     value: {{ .Values.inputValidationMode | default "report" | quote }}
+  {{- if not (kindIs "invalid" .Values.userPasswordExpirationDays) }}
+  - name: SRE_USER_PASSWORD_EXPIRATION_DAYS
+    value: {{ .Values.userPasswordExpirationDays | quote }}
+  {{- end }}
+  {{- if not (kindIs "invalid" .Values.userTempPasswordExpirationDays) }}
+  - name: SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS
+    value: {{ .Values.userTempPasswordExpirationDays | quote }}
+  {{- end }}
   - name: SRE_GUNICORN_WORKERS
     value: {{ .Values.workers | quote}}
   {{- if .Values.metricsExpirationDays }}
