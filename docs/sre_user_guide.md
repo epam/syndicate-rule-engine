@@ -1535,7 +1535,7 @@ on forwarded client addresses.
 | DELETE /users/{username} | users:delete | Allows to delete a specific user |
 | GET /users | users:describe | Allows to list API users |
 | GET /users/whoami | users:get_caller | Allows to describe the user making this call |
-| POST /users/reset-password | users:reset_password | Allows to change your password. The old password is required |
+| POST /users/reset-password | users:reset_password | Allows to change your password. The new password must differ from the current one |
 
 {{ pagebreak }}
 
