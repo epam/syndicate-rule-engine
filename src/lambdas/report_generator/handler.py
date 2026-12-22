@@ -24,10 +24,11 @@ from services.abs_lambda import (
     ApiGatewayEventProcessor,
     CheckPermissionEventProcessor,
     ExpandEnvironmentEventProcessor,
+    InputSanitizationEventProcessor,
     RestrictCustomerEventProcessor,
     RestrictTenantEventProcessor,
 )
-from validators.registry import permissions_mapping
+from validators.registry import permissions_mapping, sanitization_exemptions
 
 
 _LOG = get_logger(__name__)
@@ -37,6 +38,7 @@ class ReportGenerator(ApiEventProcessorLambdaHandler):
     processors = (
         ExpandEnvironmentEventProcessor.build(),
         ApiGatewayEventProcessor(permissions_mapping),
+        InputSanitizationEventProcessor(sanitization_exemptions),
         RestrictCustomerEventProcessor.build(),
         CheckPermissionEventProcessor.build(),
         RestrictTenantEventProcessor.build()

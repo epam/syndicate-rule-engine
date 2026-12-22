@@ -3,6 +3,7 @@ from typing import Generator
 
 from helpers.constants import Endpoint, HTTPMethod, LambdaName, Permission
 from services.openapi_spec_generator import EndpointInfo
+from validators.sanitization import Rule
 from validators.swagger_request_models import (
     BaseModel,
     BasePaginationModel,
@@ -247,6 +248,8 @@ data: tuple[EndpointInfo, ...] = (
         responses=[(HTTPStatus.ACCEPTED, EventModel, None)],
         permission=Permission.EVENT_POST,
         description='Receives event-driven events',
+        # events contain third-party cloud data that SRE does not control
+        sanitization_exempt=(Rule.CONTROL_CHARS, Rule.INVISIBLE_CHARS),
     ),
     # health
     EndpointInfo(
@@ -1982,4 +1985,10 @@ def iter_models(without_get: bool = True
 permissions_mapping = {
     (Endpoint(e.path), e.method): e.permission
     for e in iter_all()
+}
+
+sanitization_exemptions = {
+    (Endpoint(e.path), e.method): frozenset(map(Rule, e.sanitization_exempt))
+    for e in iter_all()
+    if e.sanitization_exempt
 }

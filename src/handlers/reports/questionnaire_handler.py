@@ -94,6 +94,7 @@ from helpers.constants import (
 )
 from helpers.lambda_response import build_response
 from helpers.log_helper import get_logger
+from helpers.output_encoding import force_text_cell
 from helpers.reports import Standard
 from helpers.rules import is_deprecated_rule_description
 from services import SP, modular_helpers
@@ -827,6 +828,7 @@ def build_questionnaire_sheet(
         excel_row = FIRST_DATA_ROW + offset
         for column, value in enumerate(layout.row_values(row), start=1):
             cell = ws.cell(row=excel_row, column=column, value=value)
+            force_text_cell(cell)
             cell.alignment = layout.alignment(column)
             cell.border = BLUE_BORDER
             cell.fill = WHITE_FILL

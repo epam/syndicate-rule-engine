@@ -109,6 +109,10 @@ dojoPayloadSizeLimitBytes:
 metricsExpirationDays: 90
 recommendationsBucket:
 
+# centralized special-character validation of API input:
+# 'report' (log violations), 'enforce' (reject with 400) or 'off'
+inputValidationMode: report
+
 # comma-separated list of origins allowed by CORS (e.g. 'https://ui.example.com,https://other.example.com'). Empty = no CORS origin header
 corsAllowedOrigins: ''
 

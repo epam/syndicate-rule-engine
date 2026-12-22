@@ -8,6 +8,7 @@ from xlsxwriter.worksheet import Worksheet
 from handlers import AbstractHandler, Mapping
 from helpers.constants import Endpoint, HTTPMethod, ReportFormat
 from helpers.lambda_response import build_response
+from helpers.output_encoding import xlsx_options
 from services import SP
 from services.job_service import JobService
 from services.report_service import (
@@ -90,7 +91,7 @@ class ErrorsReportHandler(AbstractHandler):
                     content = list(data)
             case ReportFormat.XLSX:
                 buffer = io.BytesIO()
-                with Workbook(buffer) as wb:
+                with Workbook(buffer, xlsx_options()) as wb:
                     ResourceReportXlsxWriter(data).write(
                         wb=wb, wsh=wb.add_worksheet("Errors")
                     )

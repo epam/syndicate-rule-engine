@@ -1,6 +1,6 @@
 # classes for swagger models are not instantiated directly in code.
 # PreparedEvent models are used instead.
-import ast
+import json
 from base64 import standard_b64decode
 from datetime import date, datetime, timedelta, timezone
 from typing import Generator, Literal
@@ -54,6 +54,7 @@ from helpers.time_helper import utc_datetime
 from models.rule import RuleIndex
 from services.chronicle_service import ChronicleConverterType
 from services.ruleset_service import RulesetName
+from validators.sanitization import SafeName, SafeText
 
 
 DEFAULT_LM_PK_ALGORITHM = 'ECC:p521_DSS_SHA:256'
@@ -385,9 +386,19 @@ class ResourcesExceptionsGetModel(BasePaginationModel):
     @classmethod
     def normalize_tags_filters(cls, value):
         """Convert single string to set for single-value query parameters."""
-        if isinstance(value, str):
-            return set(ast.literal_eval(value))
-        return value
+        if not isinstance(value, str):
+            return value
+        if value.strip().startswith('['):
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                raise ValueError('tags_filters must be a valid JSON array')
+            if not isinstance(parsed, list) or not all(
+                isinstance(i, str) for i in parsed
+            ):
+                raise ValueError('tags_filters must be an array of strings')
+            return set(parsed)
+        return {value}
 
     @field_validator('tags_filters', mode='after')
     @classmethod
@@ -654,7 +665,7 @@ class TenantPostModel(BaseModel):
     name: str
     account_id: str
     cloud: Literal['AWS', 'AZURE', 'GOOGLE']
-    display_name: str = Field(None)
+    display_name: SafeText = Field(None)
     primary_contacts: list[str] = Field(default_factory=list)
     secondary_contacts: list[str] = Field(default_factory=list)
     tenant_manager_contacts: list[str] = Field(default_factory=list)
@@ -687,9 +698,9 @@ class TenantRegionPostModel(BaseModel):
 
 
 class RulesetPostModel(BaseModel):
-    name: str
+    name: SafeName
     cloud: Literal['AWS', 'AZURE', 'GOOGLE', 'GCP', 'KUBERNETES']
-    description: str = Field(
+    description: SafeText = Field(
         ...,
         description='Human-readable description of the ruleset',
     )
@@ -837,7 +848,7 @@ class RulesetPatchModel(BaseModel):
         None,
         description='Force the creation of a new ruleset version even if no there is no changes',
     )
-    description: str = Field(
+    description: SafeText = Field(
         None,
         description='Human-readable description of the ruleset',
     )
@@ -931,8 +942,8 @@ class RulesetReleasePostModel(BaseModel):
         'release all the versions of a specific ruleset. '
         'If not specified, the latest version will be released',
     )
-    description: str
-    display_name: str
+    description: SafeText
+    display_name: SafeText
 
     overwrite: bool = Field(
         default=False,
@@ -1093,7 +1104,7 @@ class RuleSourceValidator:
 
 class RuleSourcePostModel(BaseModel):
     git_project_id: str  # "141234124" or "epam/ecc"
-    description: str
+    description: SafeText
     type: RuleSourceType = Field(
         None,
         description='If not specified will be inferred from git_project_id.',
@@ -1136,7 +1147,7 @@ class RuleSourcePostModel(BaseModel):
 
 class RuleSourcePatchModel(BaseModel):
     git_access_secret: str = Field(None)
-    description: str = Field(None)
+    description: SafeText = Field(None)
     type: RuleSourceType = Field(None)
     git_url: HttpUrl = Field(None)
     git_ref: str = Field(None)
@@ -1197,10 +1208,10 @@ class RuleSourcesListModel(BasePaginationModel):
 
 
 class RolePostModel(BaseModel):
-    name: str
+    name: SafeName
     policies: set[str]
     expiration: datetime = Field(None)
-    description: str
+    description: SafeText
 
     @field_validator('expiration')
     @classmethod
@@ -1220,7 +1231,7 @@ class RolePatchModel(BaseModel):
     policies_to_attach: set[str] = Field(default_factory=set)
     policies_to_detach: set[str] = Field(default_factory=set)
     expiration: datetime = Field(None)
-    description: str = Field(None)
+    description: SafeText = Field(None)
 
     @field_validator('expiration')
     @classmethod
@@ -1245,12 +1256,12 @@ class RolePatchModel(BaseModel):
 
 
 class PolicyPostModel(BaseModel):
-    name: str
+    name: SafeName
     permissions: set[Permission] = Field(default_factory=set)
     permissions_admin: bool = False
     effect: PolicyEffect
     tenants: set[str]
-    description: str
+    description: SafeText
     # todo add effect and tenants
 
     @field_validator('permissions', mode='after')
@@ -1278,7 +1289,7 @@ class PolicyPatchModel(BaseModel):
     effect: PolicyEffect = Field(None)
     tenants_to_add: set[str] = Field(default_factory=set)
     tenants_to_remove: set[str] = Field(default_factory=set)
-    description: str = Field(None)
+    description: SafeText = Field(None)
 
     @field_validator('permissions_to_attach', mode='after')
     @classmethod
@@ -1539,11 +1550,11 @@ def to_celery_schedule(sch: int | str) -> 'BaseSchedule':
 class ScheduledJobPostModel(BaseModel):
     schedule: int | str
     tenant_name: str
-    name: str = Field(
+    name: SafeName = Field(
         None,
         description='Name for this scheduled entry. Will be generated if not provided. Must be unique within a customer',
     )
-    description: str
+    description: SafeText
     target_rulesets: set[str] = Field(default_factory=set, alias='rulesets')
     target_regions: set[str] = Field(default_factory=set, alias='regions')
 
@@ -1593,7 +1604,7 @@ class ScheduledJobGetModel(BasePaginationModel):
 class ScheduledJobPatchModel(BaseModel):
     schedule: int | str = Field(None)
     enabled: bool = Field(None)
-    description: str = Field(None)
+    description: SafeText = Field(None)
 
     @model_validator(mode='after')
     def at_least_one_given(self) -> Self:
@@ -2431,7 +2442,7 @@ class PlatformK8SPostModel(BaseModel):
     name: str
     region: AllRegions = Field(None)
     type: PlatformType
-    description: str
+    description: SafeText
 
     endpoint: HttpUrl = Field(None)
     certificate_authority: str = Field(None)  # base64 encoded
@@ -2605,12 +2616,12 @@ class DefectDojoPostModel(BaseModel):
     url: AnyUrl  # = Field(examples=['http://127.0.0.1:8080/api/v2'])  # api gw models does not support examples
     api_key: str
 
-    description: str
+    description: SafeText
 
 
 class ChroniclePostModel(BaseModel):
     endpoint: HttpUrl  # https://malachiteingestion-pa.googleapis.com/v2
-    description: str
+    description: SafeText
     credentials_application_id: str  # application with google creds
     instance_customer_id: str
 
@@ -2732,7 +2743,7 @@ class DefectDojoUpdatePatchModel(BaseModel):
 
 
 class SelfIntegrationPutModel(BaseModel):
-    description: str = 'Custodian access application'
+    description: SafeText = 'Custodian access application'
     username: str
     password: str
     auto_resolve_access: bool = False

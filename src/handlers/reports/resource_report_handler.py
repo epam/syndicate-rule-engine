@@ -24,6 +24,7 @@ from helpers.constants import (
 )
 from helpers.lambda_response import ResponseFactory, build_response
 from helpers.log_helper import get_logger
+from helpers.output_encoding import xlsx_options
 from helpers.reports import severity_cmp
 from helpers.time_helper import utc_iso
 from models.job import Job
@@ -558,7 +559,9 @@ class ResourceReportHandler(AbstractHandler):
                     ).dict()
             case ReportFormat.XLSX:
                 buffer = tempfile.TemporaryFile()
-                with Workbook(buffer, {'strings_to_numbers': True}) as wb:
+                with Workbook(
+                    buffer, xlsx_options(strings_to_numbers=True)
+                ) as wb:
                     ResourceReportXlsxWriter(
                         matched,
                         full=event.full,
@@ -639,7 +642,9 @@ class ResourceReportHandler(AbstractHandler):
                     ).dict()
             case ReportFormat.XLSX:
                 buffer = tempfile.TemporaryFile()
-                with Workbook(buffer, {'strings_to_numbers': True}) as wb:
+                with Workbook(
+                    buffer, xlsx_options(strings_to_numbers=True)
+                ) as wb:
                     ResourceReportXlsxWriter(
                         it=matched,
                         metadata=metadata,

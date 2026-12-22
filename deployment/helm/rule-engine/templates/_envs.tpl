@@ -89,6 +89,8 @@ env:
     value: {{ .Values.noProxy }}
   - name: SRE_LOG_LEVEL
     value: {{ .Values.logLevel }}
+  - name: SRE_INPUT_VALIDATION_MODE
+    value: {{ .Values.inputValidationMode | default "report" | quote }}
   - name: SRE_GUNICORN_WORKERS
     value: {{ .Values.workers | quote}}
   {{- if .Values.metricsExpirationDays }}

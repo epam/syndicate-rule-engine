@@ -8,6 +8,7 @@ from handlers import AbstractHandler, Mapping
 from helpers.constants import Cloud, Endpoint, HTTPMethod, ReportFormat
 from helpers.lambda_response import build_response
 from helpers.log_helper import get_logger
+from helpers.output_encoding import xlsx_options
 from models.job import Job
 from services import SP
 from services.job_service import JobService
@@ -231,7 +232,7 @@ class WorkloadsReportHandler(AbstractHandler):
         _LOG.debug(f'Built {len(tables)} workloads tables')
 
         with tempfile.TemporaryFile() as buffer:
-            with Workbook(buffer, {'constant_memory': True}) as wb:
+            with Workbook(buffer, xlsx_options(constant_memory=True)) as wb:
                 WorkloadsXlsxWriter(wb, summary=kind == SUMMARY).write(tables)
             buffer.seek(0)
             url = self._report_service.one_time_url(

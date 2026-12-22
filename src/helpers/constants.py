@@ -593,6 +593,9 @@ class Env(EnvEnum):
         'max-age=31536000; includeSubDomains',
     )
     EXECUTOR_LOGS_FILENAME = 'SRE_EXECUTOR_LOGS_FILENAME', ()
+    # centralized input validation of special characters: "report" only
+    # logs violations, "enforce" rejects requests with 400, "off" disables
+    INPUT_VALIDATION_MODE = 'SRE_INPUT_VALIDATION_MODE', (), 'report'
 
     # buckets
     RULESETS_BUCKET_NAME = (

@@ -16,6 +16,7 @@ from helpers.constants import (
     ReportFormat,
 )
 from helpers.lambda_response import build_response
+from helpers.output_encoding import xlsx_options
 from services import SP, modular_helpers
 from services.environment_service import EnvironmentService
 from services.job_service import JobService
@@ -156,7 +157,7 @@ class ComplianceReportHandler(AbstractHandler):
                     response.content = url
             case ReportFormat.XLSX:
                 buffer = io.BytesIO()
-                with Workbook(buffer) as wb:
+                with Workbook(buffer, xlsx_options()) as wb:
                     ComplianceReportXlsxWriter(region_coverages).write(
                         wb=wb, wsh=wb.add_worksheet("Compliance")
                     )
@@ -222,7 +223,7 @@ class ComplianceReportHandler(AbstractHandler):
                     response.content = url
             case ReportFormat.XLSX:
                 buffer = io.BytesIO()
-                with Workbook(buffer) as wb:
+                with Workbook(buffer, xlsx_options()) as wb:
                     ComplianceReportXlsxWriter(region_coverages).write(
                         wb=wb, wsh=wb.add_worksheet("Compliance")
                     )
