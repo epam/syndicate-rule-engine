@@ -222,7 +222,10 @@ data: tuple[EndpointInfo, ...] = (
         method=HTTPMethod.POST,
         lambda_name=LambdaName.API_HANDLER,
         request_model=SignInPostModel,
-        responses=[(HTTPStatus.OK, SignInModel, None)],
+        responses=[
+            (HTTPStatus.OK, SignInModel, None),
+            (HTTPStatus.TOO_MANY_REQUESTS, MessageModel, None),
+        ],
         auth=False,
         description='Allows log in and receive access and refresh tokens',
     ),

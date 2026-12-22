@@ -218,6 +218,11 @@ sre configure --api_link $SRE_API_LINK
 sre login --username $USERNAME --password $PASSWORD
 ```
 **Note:** login session is one hour long. You will have to log in every sixty minutes.
+Sign-in is rate-limited by username and client IP. After 5 failed attempts
+within 15 minutes, further sign-ins are blocked for 15 minutes and the API
+returns HTTP 429 with a `Retry-After` header. When the API is behind a reverse
+proxy, configure `SRE_TRUSTED_PROXY_CIDRS` with that proxy's CIDRs; forwarded
+client-address headers are ignored from untrusted peers.
 
 Execute health check to make sure everything is OK:
 ```bash

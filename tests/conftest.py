@@ -40,6 +40,7 @@ TEST_ENVS = {
     'SRE_INNER_CACHE_TTL_SECONDS': '0',
     'SRE_MONGO_URI': 'mongodb://testing',
     'SRE_MONGO_DB_NAME': 'custodian-as-a-service-testing',
+    'SRE_TRUSTED_PROXY_CIDRS': '',
     'SRE_MINIO_ENDPOINT': 'http://testing',
     'SRE_MINIO_ACCESS_KEY_ID': 'testing',
     'SRE_MINIO_SECRET_ACCESS_KEY': 'testing',
