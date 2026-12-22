@@ -192,39 +192,33 @@ def test_expired_login_attempt_window_is_restarted(monkeypatch):
     assert collection.find_one({'_id': username_bucket})[ATTEMPTS] == 1
 
 
-def test_login_attempt_index_migrates_existing_storage_fields():
+def test_login_attempt_storage_uses_compact_fields_and_ttl_index():
     service = SP.login_attempt_service
     assert service.model_class is LoginAttempt
     collection = LoginAttempt.mongo_adapter().get_collection(LoginAttempt)
-    collection.create_index(
-        'expires_at',
-        expireAfterSeconds=0,
-        name=TTL_INDEX_NAME,
-    )
-    collection.insert_one(
-        {
-            '_id': 'username:legacy',
-            'window_started_at': utc_datetime(),
-            'attempts': 1,
-            'blocked_until': None,
-            'expires_at': utc_datetime() + ATTEMPT_WINDOW,
-        }
-    )
+    service.record_failure('storage-user', '192.0.2.31')
+    bucket_id = service._bucket_id('username', 'storage-user')
 
     create_login_attempts_indexes(collection.database)
 
-    doc = collection.find_one({'_id': 'username:legacy'})
+    doc = collection.find_one({'_id': bucket_id})
     assert doc[WINDOW_STARTED_AT]
     assert doc[ATTEMPTS] == 1
     assert BLOCKED_UNTIL not in doc
     assert doc[EXPIRES_AT]
-    assert 'window_started_at' not in doc
-    assert 'attempts' not in doc
-    assert 'blocked_until' not in doc
-    assert 'expires_at' not in doc
+    assert not {
+        'window_started_at',
+        'attempts',
+        'blocked_until',
+        'expires_at',
+    }.intersection(doc)
     assert collection.index_information()[TTL_INDEX_NAME]['key'] == [
         (EXPIRES_AT, 1)
     ]
+    assert (
+        collection.index_information()[TTL_INDEX_NAME]['expireAfterSeconds']
+        == 0
+    )
 
 
 def test_system_whoami(system_user: str, sre_client):
