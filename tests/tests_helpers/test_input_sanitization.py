@@ -1,4 +1,5 @@
 import logging
+from typing import cast
 
 import pytest
 
@@ -7,6 +8,7 @@ from helpers.log_helper import CustomFormatter
 from helpers.output_encoding import neutralize_csv_cell
 from services.clients.s3 import S3Client
 from validators.sanitization import (
+    MAX_INPUT_VIOLATIONS,
     Rule,
     ValidationMode,
     find_violations,
@@ -76,6 +78,81 @@ def test_find_violations_depth_limit():
 def test_find_violations_respects_rules():
     value = {'n': 'evil\u202etxt'}
     assert find_violations(value, rules=frozenset({Rule.LIMITS})) == []
+
+
+def test_find_violations_stops_traversing_at_limit():
+    class CountingList(list[str]):
+        visited = 0
+
+        def __iter__(self):
+            for value in super().__iter__():
+                self.visited += 1
+                yield value
+
+    value = CountingList(['\x00\u200b'] * 10_000)
+    violations = find_violations(value)
+
+    assert len(violations) == MAX_INPUT_VIOLATIONS
+    assert value.visited == MAX_INPUT_VIOLATIONS // 2
+
+
+@pytest.mark.parametrize('mode', ['report', 'enforce'])
+@pytest.mark.parametrize('overflow', [False, True])
+def test_sanitization_processor_caps_violations_and_logs_once(
+    monkeypatch, caplog, mode, overflow
+):
+    from helpers import RequestContext
+    from helpers.lambda_response import SREException
+    from services.abs_lambda import (
+        InputSanitizationEventProcessor,
+        ProcessedEvent,
+    )
+
+    monkeypatch.setenv(Env.INPUT_VALIDATION_MODE.value, mode)
+    event = cast(
+        ProcessedEvent,
+        {
+            'resource': None,
+            'method': 'POST',
+            'path': '/example',
+            'path_params': {'path': ['\x00\u200b'] * 16},
+            'query': {'query': ['\x00\u200b'] * 8},
+            'body': {'body': ['\x00\u200b'] * (8 if overflow else 1)},
+        },
+    )
+    context = RequestContext()
+    processor = InputSanitizationEventProcessor()
+
+    with caplog.at_level(logging.WARNING, logger='services.abs_lambda'):
+        if mode == 'enforce':
+            with pytest.raises(SREException) as exc_info:
+                processor(event, context)
+            errors = exc_info.value.response.content['errors']
+            assert len(errors) == MAX_INPUT_VIOLATIONS
+            if overflow:
+                assert errors[-1] == {
+                    'location': [],
+                    'description': (
+                        'Additional violations omitted; showing the first '
+                        f'{MAX_INPUT_VIOLATIONS - 1} details.'
+                    ),
+                }
+            else:
+                assert not errors[-1]['description'].startswith(
+                    'Additional violations omitted'
+                )
+        else:
+            assert processor(event, context) == (event, context)
+
+    validation_logs = [
+        record
+        for record in caplog.records
+        if 'Input validation (' in record.getMessage()
+    ]
+    assert len(validation_logs) == 1
+    message = validation_logs[0].getMessage()
+    assert ('50+' in message) is overflow
+    assert ('details truncated' in message) is overflow
 
 
 @pytest.mark.parametrize('name', ['ruleset-1', 'My_Policy.v2', 'A'])

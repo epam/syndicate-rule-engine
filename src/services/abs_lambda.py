@@ -46,7 +46,9 @@ from services.rbac_service import (
 from services.setting_service import SettingsService
 from validators.sanitization import (
     ALL_RULES,
+    MAX_INPUT_VIOLATIONS,
     ValidationMode,
+    Violation,
     escape_for_log,
     find_violations,
     get_mode,
@@ -288,30 +290,55 @@ class InputSanitizationEventProcessor(AbstractEventProcessor):
         rules = ALL_RULES - self._exemptions.get(
             (event['resource'], event['method']), frozenset()
         )
-        violations = []
+        violations: list[Violation] = []
         for part in ('path_params', 'query', 'body'):
+            remaining = MAX_INPUT_VIOLATIONS + 1 - len(violations)
+            if remaining <= 0:
+                break
             violations.extend(
-                find_violations(event.get(part) or {}, (part,), rules)
+                find_violations(
+                    event.get(part) or {},
+                    (part,),
+                    rules,
+                    max_violations=remaining,
+                )
             )
         if not violations:
             return event, context
-        for v in violations:
-            _LOG.warning(
-                f'Input validation ({mode}): {v.rule} at '
-                f'{escape_for_log(v.location)} for '
-                f'{event["method"]} {escape_for_log(event["path"])}'
-            )
+        truncated = len(violations) > MAX_INPUT_VIOLATIONS
+        violation_count = (
+            f'{MAX_INPUT_VIOLATIONS}+' if truncated else str(len(violations))
+        )
+        samples = '; '.join(
+            f'{v.rule} at {escape_for_log(v.location)}' for v in violations[:5]
+        )
+        _LOG.warning(
+            f'Input validation ({mode}): {violation_count} violation(s) '
+            f'for {event["method"]} {escape_for_log(event["path"])}'
+            f'{" (details truncated)" if truncated else ""}; '
+            f'samples: {samples}'
+        )
         if mode == ValidationMode.ENFORCE:
             # same location format as request model validation errors
-            raise ResponseFactory(HTTPStatus.BAD_REQUEST).errors(
-                [
+            errors = [
+                {
+                    'location': list(v.location[1:]),
+                    'description': v.description,
+                }
+                for v in violations[:MAX_INPUT_VIOLATIONS]
+            ]
+            if truncated:
+                errors = errors[: MAX_INPUT_VIOLATIONS - 1]
+                errors.append(
                     {
-                        'location': list(v.location[1:]),
-                        'description': v.description,
+                        'location': [],
+                        'description': (
+                            'Additional violations omitted; showing the first '
+                            f'{MAX_INPUT_VIOLATIONS - 1} details.'
+                        ),
                     }
-                    for v in violations
-                ]
-            ).exc()
+                )
+            raise ResponseFactory(HTTPStatus.BAD_REQUEST).errors(errors).exc()
         return event, context
 
 

@@ -12,6 +12,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from enum import StrEnum
+from itertools import islice
 from typing import Annotated, Any, NamedTuple
 
 from pydantic import AfterValidator
@@ -41,6 +42,7 @@ MAX_DEPTH = 32
 MAX_STRING_LENGTH = 256 * 1024
 MAX_COLLECTION_SIZE = 10_000
 MAX_KEY_LENGTH = 256
+MAX_INPUT_VIOLATIONS = 50
 
 # C0 and C1 control characters except tab, line feed and carriage return
 _CONTROL_CHARS = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')
@@ -135,58 +137,65 @@ def _check_key(
         )
 
 
+def _iter_violations(
+    value: Any,
+    location: tuple,
+    rules: frozenset[Rule],
+    depth: int,
+) -> Iterable[Violation]:
+    if depth > MAX_DEPTH:
+        if Rule.LIMITS in rules:
+            yield Violation(
+                location,
+                Rule.LIMITS,
+                f'Nesting exceeds {MAX_DEPTH} levels',
+            )
+        return
+    if isinstance(value, str):
+        yield from _check_string(value, location, rules)
+    elif isinstance(value, dict):
+        if Rule.LIMITS in rules and len(value) > MAX_COLLECTION_SIZE:
+            yield Violation(
+                location,
+                Rule.LIMITS,
+                f'Object exceeds {MAX_COLLECTION_SIZE} keys',
+            )
+            return
+        for k, v in value.items():
+            loc = (*location, k)
+            yield from _check_key(k, loc, rules)
+            yield from _iter_violations(v, loc, rules, depth + 1)
+    elif isinstance(value, (list, tuple, set)):
+        if Rule.LIMITS in rules and len(value) > MAX_COLLECTION_SIZE:
+            yield Violation(
+                location,
+                Rule.LIMITS,
+                f'Array exceeds {MAX_COLLECTION_SIZE} items',
+            )
+            return
+        for i, v in enumerate(value):
+            yield from _iter_violations(v, (*location, i), rules, depth + 1)
+
+
 def find_violations(
     value: Any,
     location: tuple = (),
     rules: frozenset[Rule] = ALL_RULES,
     _depth: int = 0,
+    max_violations: int = MAX_INPUT_VIOLATIONS,
 ) -> list[Violation]:
     """
-    Recursively walks the given JSON-like value and returns all the
-    violations of the given rules
+    Recursively walks a JSON-like value, returning at most
+    ``max_violations`` findings and stopping traversal at the limit.
     """
-    result = []
-    if _depth > MAX_DEPTH:
-        if Rule.LIMITS in rules:
-            result.append(
-                Violation(
-                    location,
-                    Rule.LIMITS,
-                    f'Nesting exceeds {MAX_DEPTH} levels',
-                )
-            )
-        return result
-    if isinstance(value, str):
-        result.extend(_check_string(value, location, rules))
-    elif isinstance(value, dict):
-        if Rule.LIMITS in rules and len(value) > MAX_COLLECTION_SIZE:
-            result.append(
-                Violation(
-                    location,
-                    Rule.LIMITS,
-                    f'Object exceeds {MAX_COLLECTION_SIZE} keys',
-                )
-            )
-            return result
-        for k, v in value.items():
-            loc = (*location, k)
-            result.extend(_check_key(k, loc, rules))
-            result.extend(find_violations(v, loc, rules, _depth + 1))
-    elif isinstance(value, (list, tuple, set)):
-        if Rule.LIMITS in rules and len(value) > MAX_COLLECTION_SIZE:
-            result.append(
-                Violation(
-                    location,
-                    Rule.LIMITS,
-                    f'Array exceeds {MAX_COLLECTION_SIZE} items',
-                )
-            )
-            return result
-        for i, v in enumerate(value):
-            result.extend(
-                find_violations(v, (*location, i), rules, _depth + 1)
-            )
-    return result
+    if max_violations <= 0:
+        return []
+    return list(
+        islice(
+            _iter_violations(value, location, rules, _depth),
+            max_violations,
+        )
+    )
 
 
 def _report_or_raise(message: str, value: str) -> None:

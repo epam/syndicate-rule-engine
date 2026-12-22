@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Enforce limits: 32 nesting levels, 256 KiB per string, 10,000 items per collection, and 256 characters per key.
     - Skip character checks on values under fields whose names look like secrets; size limits still apply.
     - `POST /event` is exempt from the control/invisible-character rules.
+    - Limit findings to 50 per request, summarize report-mode logs, and indicate omitted findings in capped 400 responses.
 
 ### Changed
 - Updated versions of dependencies:
