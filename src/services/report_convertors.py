@@ -10,6 +10,7 @@ from typing_extensions import NotRequired
 from xlsxwriter.workbook import Workbook
 
 from helpers.constants import Cloud, Severity
+from helpers.output_encoding import neutralize_csv_cell, xlsx_options
 from services.metadata import Metadata
 from services.resources import (
     CloudResource,
@@ -194,7 +195,7 @@ class ShardsCollectionGenericDojoConvertor(ShardCollectionDojoConvertor):
 
         buffer = io.BytesIO()
 
-        with Workbook(buffer) as wb:
+        with Workbook(buffer, xlsx_options()) as wb:
             bold = wb.add_format({'bold': True})
             table = Table()
             table.new_row()
@@ -223,12 +224,19 @@ class ShardsCollectionGenericDojoConvertor(ShardCollectionDojoConvertor):
         writer.writerow(('№', 'Arn', 'Id', 'Name', 'Namespace'))
 
         writer.writerows(
-            (
-                i,
-                getattr(res, 'arn', None) or getattr(res, 'urn', None) or None,
-                res.id,
-                res.name,
-                getattr(res, 'namespace', None),
+            tuple(
+                map(
+                    neutralize_csv_cell,
+                    (
+                        i,
+                        getattr(res, 'arn', None)
+                        or getattr(res, 'urn', None)
+                        or None,
+                        res.id,
+                        res.name,
+                        getattr(res, 'namespace', None),
+                    ),
+                )
             )
             for i, res in enumerate(resources, 1)
         )

@@ -49,11 +49,12 @@ from services.abs_lambda import (
     ApiGatewayEventProcessor,
     CheckPermissionEventProcessor,
     ExpandEnvironmentEventProcessor,
+    InputSanitizationEventProcessor,
     RestrictCustomerEventProcessor,
     RestrictTenantEventProcessor,
 )
 from services.rule_source_service import RuleSourceService
-from validators.registry import permissions_mapping
+from validators.registry import permissions_mapping, sanitization_exemptions
 from validators.swagger_request_models import (
     BaseModel,
     RuleUpdateMetaPostModel,
@@ -74,6 +75,7 @@ class ConfigurationApiHandler(ApiEventProcessorLambdaHandler):
     processors = (
         ExpandEnvironmentEventProcessor.build(),
         ApiGatewayEventProcessor(permissions_mapping),
+        InputSanitizationEventProcessor(sanitization_exemptions),
         RestrictCustomerEventProcessor.build(),
         CheckPermissionEventProcessor.build(),
         RestrictTenantEventProcessor.build()

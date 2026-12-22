@@ -5,7 +5,7 @@ import re
 import shutil
 from datetime import datetime, timedelta
 from typing import BinaryIO, Generator, Iterable, Optional, TypedDict, cast
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import msgspec
 from botocore.config import Config
@@ -63,7 +63,8 @@ class S3Client(Boto3ClientWrapper):
     """
 
     service_name = 's3'
-    s3_not_available = re.compile(r'[^a-zA-Z0-9!-_.*()]')
+    # S3 "safe" characters plus "/" used as the key delimiter
+    s3_not_available = re.compile(r"[^a-zA-Z0-9!_.*'()/-]")
     _enc = msgspec.json.Encoder()
     _dec = msgspec.json.Decoder()
 
@@ -115,9 +116,30 @@ class S3Client(Boto3ClientWrapper):
         Name: str
         CreationDate: datetime
 
+    @staticmethod
+    def attachment_disposition(filename: str) -> str:
+        """
+        Builds Content-Disposition value according to RFC 6266 so that
+        quotes, backslashes and line breaks in the filename cannot
+        break the header
+        """
+        fallback = ''.join(
+            ch if 0x20 <= ord(ch) < 0x7f and ch not in '"\\' else '_'
+            for ch in filename
+        )
+        encoded = quote(filename, safe='')
+        return (
+            f'attachment; filename="{fallback}"; '
+            f"filename*=UTF-8''{encoded}"
+        )
+
     @classmethod
     def safe_key(cls, key: str) -> str:
-        return re.sub(cls.s3_not_available, '-', key)
+        key = re.sub(cls.s3_not_available, '-', key)
+        # prevent path traversal-like segments
+        return '/'.join(
+            '-' if seg in ('.', '..') else seg for seg in key.split('/')
+        )
 
     @staticmethod
     def _gz_key(key: str) -> str:
@@ -501,7 +523,7 @@ class S3Client(Boto3ClientWrapper):
         """
         disposition = 'attachment;'
         if filename:
-            disposition += f';filename="{filename}"'
+            disposition = self.attachment_disposition(filename)
         params = {
             'Bucket': bucket,
             'Key': key,

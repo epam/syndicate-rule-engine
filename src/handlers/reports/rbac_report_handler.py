@@ -20,6 +20,7 @@ from helpers.lambda_response import (
     build_response,
 )
 from helpers.log_helper import get_logger
+from helpers.output_encoding import xlsx_options
 from models.job import Job
 from services import SP
 from services.job_service import JobService
@@ -312,7 +313,7 @@ class RbacReportHandler(AbstractHandler):
         with tempfile.TemporaryFile() as buffer:
             # rows are written strictly in order, so they can be flushed
             # to disk instead of being kept in memory
-            with Workbook(buffer, {'constant_memory': True}) as wb:
+            with Workbook(buffer, xlsx_options(constant_memory=True)) as wb:
                 RbacXlsxWriter(wb).write_tables(tables)
             buffer.seek(0)
             url = self._report_service.one_time_url(
@@ -412,7 +413,7 @@ class RbacReportHandler(AbstractHandler):
             inventory, graph, include_workloads=False
         )
         with tempfile.TemporaryFile() as buffer:
-            with Workbook(buffer, {'constant_memory': True}) as wb:
+            with Workbook(buffer, xlsx_options(constant_memory=True)) as wb:
                 RbacXlsxWriter(wb).write_summary(rows)
             buffer.seek(0)
             url = self._report_service.one_time_url(

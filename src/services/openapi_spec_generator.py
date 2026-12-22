@@ -52,7 +52,8 @@ class EndpointInfo:
     Just container for data
     """
     __slots__ = ('path', 'method', 'lambda_name','summary', 'description', 'request_model',
-                 'responses', 'auth', 'tags', 'permission')
+                 'responses', 'auth', 'tags', 'permission',
+                 'sanitization_exempt')
 
     def __init__(self, path: str | Enum, method: HTTPMethod,
                  lambda_name: str | Enum,
@@ -61,7 +62,8 @@ class EndpointInfo:
                  request_model: type[BaseModel] | None = None,
                  responses: list[tuple[HTTPStatus, type[BaseModel] | None, str | None]] | None = None,
                  auth: bool = True, tags: list[str] | None = None,
-                 permission: Permission | None = None):
+                 permission: Permission | None = None,
+                 sanitization_exempt: Iterable[str] = ()):
         """
 
         :param path:
@@ -74,6 +76,8 @@ class EndpointInfo:
         :param auth:
         :param tags:
         :param permission: permission that is necessary for this endpoint
+        :param sanitization_exempt: input validation rules (see
+        validators.sanitization.Rule) skipped for this endpoint
         """
         self.path: str = path.value if isinstance(path, Enum) else path
         self.method: HTTPMethod = method
@@ -85,6 +89,9 @@ class EndpointInfo:
         self.auth: bool = auth
         self.tags: list = tags or []
         self.permission: Permission | None = permission
+        self.sanitization_exempt: frozenset[str] = frozenset(
+            sanitization_exempt
+        )
 
 
 class OpenApiGenerator:

@@ -15,6 +15,7 @@ from helpers.constants import (
     ReportFormat,
 )
 from helpers.lambda_response import build_response
+from helpers.output_encoding import xlsx_options
 from services import SP, modular_helpers
 from services.job_service import JobService
 from services.report_service import (
@@ -183,7 +184,9 @@ class JobsRulesHandler(AbstractHandler):
                     content = list(data)
             case ReportFormat.XLSX:
                 buffer = io.BytesIO()
-                with Workbook(buffer, {'strings_to_numbers': True}) as wb:
+                with Workbook(
+                    buffer, xlsx_options(strings_to_numbers=True)
+                ) as wb:
                     RulesReportXlsxWriter(data).write(
                         wb=wb, wsh=wb.add_worksheet('Rules')
                     )

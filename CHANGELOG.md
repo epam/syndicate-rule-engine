@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `graphviz` to the Rule Engine image to render the RBAC graph as SVG
 - Added `GET|POST /resources/criticality-rules` and `GET|PUT|DELETE /resources/criticality-rules/{id}` to manage tenant resource criticality rules
 - Added resource criticality details and filtering to `GET /resources`, `GET /resources/arn` and `GET /platforms/k8s/{platform_id}/resources`
+- Added centralized validation of special characters for all API requests:
+    - Flag C0/C1 control characters, except tab, line feed and carriage return.
+    - Flag invisible/bidirectional Unicode characters, including zero-width and direction-override characters.
+    - Flag object keys beginning with `$` or containing NUL.
+    - Enforce limits: 32 nesting levels, 256 KiB per string, 10,000 items per collection, and 256 characters per key.
+    - Skip character checks on values under fields whose names look like secrets; size limits still apply.
+    - `POST /event` is exempt from the control/invisible-character rules.
+    - Limit findings to 50 per request, summarize report-mode logs, and indicate omitted findings in capped 400 responses.
 
 ### Changed
 - Updated versions of dependencies:
@@ -28,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `valkey` from `8.0.11-alpine` to `8.0.14-alpine`
     - `redis` (DefectDojo) from `7.2.3-alpine` to `7.2.17-alpine`
     - `postgres` (DefectDojo) from `16.1-alpine` to `16.16-alpine`
+- Report xlsx files no longer convert cell values that start with `=` into formulas or URLs into hyperlinks, and CSV cells that start with `=`, `+`, `-` or `@` are prefixed with `'` to prevent formula injection
+- The `Content-Disposition` header of download links is now built according to RFC 6266, so file names cannot break the header
+- Fixed the character class in the S3 key sanitization (`!-_` was treated as a range), so `\`, `:`, `<`, `>`, `?`, `#`, `@` and similar characters in keys are now replaced, and `.` / `..` key segments are neutralized. Newly built keys of metrics and rulesets whose names contain such characters differ from the previously built ones
+- Line breaks in log messages are escaped to prevent log forging
+- `tags_filters` of `GET /resources/exceptions` is parsed as a JSON list instead of with `ast.literal_eval`. A single `Key=Value` filter no longer fails with 500
 
 ## [5.23.0] - 2026-12-04
 

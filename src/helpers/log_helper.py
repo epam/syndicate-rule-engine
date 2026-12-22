@@ -21,6 +21,14 @@ class CustomFormatter(logging.Formatter):
             return super().formatTime(record, datefmt)
         return datetime.fromtimestamp(record.created, timezone.utc).isoformat()
 
+    def formatMessage(self, record):
+        # Neutralize CR/LF so that user-controlled values cannot forge log
+        # lines. Tracebacks are appended later by format() and stay intact
+        record.message = (
+            record.message.replace('\r', '\\r').replace('\n', '\\n')
+        )
+        return super().formatMessage(record)
+
 def build_logging_config():
     config = {
         'version': 1,
