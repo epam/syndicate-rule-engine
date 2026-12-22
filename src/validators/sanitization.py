@@ -17,7 +17,7 @@ from typing import Annotated, Any, NamedTuple
 from pydantic import AfterValidator
 
 from helpers.constants import Env
-from helpers.log_helper import get_logger
+from helpers.log_helper import SECRET_KEYS, get_logger
 
 _LOG = get_logger(__name__)
 
@@ -48,9 +48,7 @@ _CONTROL_CHARS = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')
 _INVISIBLE_CHARS = re.compile(
     '[\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]'
 )
-_SECRET_FIELD = re.compile(
-    r'(password|secret|private_key|api_key|token|credentials)', re.IGNORECASE
-)
+_SECRET_KEYS_NORMALIZED = {key.casefold() for key in SECRET_KEYS}
 
 NAME_PATTERN = r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$'
 _NAME = re.compile(NAME_PATTERN)
@@ -83,7 +81,7 @@ def escape_for_log(value: Any, limit: int = 200) -> str:
 
 
 def is_secret_field(name: str | int) -> bool:
-    return isinstance(name, str) and bool(_SECRET_FIELD.search(name))
+    return isinstance(name, str) and name.casefold() in _SECRET_KEYS_NORMALIZED
 
 
 def _check_string(

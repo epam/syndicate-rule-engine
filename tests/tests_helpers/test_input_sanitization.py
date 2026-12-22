@@ -40,6 +40,7 @@ def test_get_mode_default_and_invalid(monkeypatch):
         {'name': 'valid name\twith\ttabs\nand newlines'},
         {'metadata': {'app.kubernetes.io/name': 'nginx'}},
         {'password': 'pa\x00ss'},  # secrets are not inspected
+        {'AZURE_CLIENT_ID': 'client\x00id'},  # uses log_helper.SECRET_KEYS
         ['ünïcödé', 'тест', '日本語'],
     ],
 )
