@@ -92,6 +92,7 @@ class ProcessedEvent(TypedDict):
     resource: Endpoint | None  # our resource if it can be matched: /jobs/{id}
     path: str  # real path without stage: /jobs/123 or /jobs/123/
     fullpath: str  # full real path with stage /dev/jobs/123
+    client_ip: str | None
     cognito_username: str | None
     cognito_customer: str | None
     cognito_user_id: str | None
@@ -248,6 +249,7 @@ class ApiGatewayEventProcessor(AbstractEventProcessor):
             'resource': (res := Endpoint.match(rc['resourcePath'])),
             'path': event['path'],  # todo may be wrong if we use custom domain
             'fullpath': rc['path'],
+            'client_ip': deep_get(rc, ('identity', 'sourceIp')),
             'cognito_username': deep_get(rc, ('authorizer', 'claims',
                                               'cognito:username')),
             'cognito_customer': (cst := deep_get(rc, ('authorizer', 'claims',

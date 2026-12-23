@@ -53,6 +53,8 @@ env:
   {{- end }}
   - name: SRE_MONGO_DB_NAME
     value: "{{ .Values.databaseName }}"
+  - name: SRE_TRUSTED_PROXY_CIDRS
+    value: {{ .Values.trustedProxyCidrs | quote }}
   - name: SRE_VAULT_ENDPOINT
     value: "http://{{ .Values.vaultService }}:{{ .Values.vaultPort }}"
   - name: SRE_VAULT_TOKEN

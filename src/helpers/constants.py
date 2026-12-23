@@ -744,6 +744,11 @@ class Env(EnvEnum):
         ('CAAS_MONGO_DATABASE',),
         'syndicate_rule_engine',
     )
+    TRUSTED_PROXY_CIDRS = (
+        'SRE_TRUSTED_PROXY_CIDRS',
+        (),
+        '',
+    )
 
     AWS_REGION = 'AWS_REGION', 'us-east-1'  # default lambda env so without SRE
 

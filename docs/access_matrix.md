@@ -22,6 +22,17 @@ To perform a successful request to a specific endpoint three conditions must be 
 > **Note:** a system-only permission cannot be assigned to a policy. Setting the environment variable
 > `SRE_ALLOW_DISABLED_PERMISSIONS_FOR_STANDARD_USERS` lifts condition 3, but it is not recommended.
 
+## Sign-in Protection
+
+`POST /signin` does not require an authentication token, but it is protected against brute-force attempts.
+Failed attempts are counted independently by username and resolved client IP. Five failures for either
+identifier within 15 minutes trigger a 15-minute cooldown; requests during the cooldown return HTTP `429`
+with a `Retry-After` header. A successful sign-in clears the username counter.
+
+When S.RE is behind a reverse proxy, configure `SRE_TRUSTED_PROXY_CIDRS` with the proxy's CIDRs so the
+client-IP counter can use the forwarded client address. S.RE honors `X-Forwarded-For` only when the
+immediate peer is in a configured trusted network.
+
 ## User Types
 
 ![Users Types](./assets/access_matrix_users.png)

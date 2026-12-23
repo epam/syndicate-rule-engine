@@ -328,14 +328,14 @@ class InitMongo(ActionHandler):
     def __call__(self):
         _LOG.debug('Going to sync indexes with code')
         from models import PynamoDBToPymongoAdapterSingleton
+        from models.login_attempt import create_login_attempts_indexes
         from models.resource import create_resources_indexes
-        from models.resource_exception import (
-            create_resource_exceptions_indexes,
-        )
         from models.resource_criticality_rule import (
             create_resource_criticality_rules_indexes,
         )
-
+        from models.resource_exception import (
+            create_resource_exceptions_indexes,
+        )
         creator = IndexesCreator(
             db=PynamoDBToPymongoAdapterSingleton.get_instance().mongo_database
         )
@@ -355,6 +355,9 @@ class InitMongo(ActionHandler):
         criticality_rules_indexes = create_resource_criticality_rules_indexes(
             PynamoDBToPymongoAdapterSingleton.get_instance().mongo_database
         )
+        login_attempt_indexes = create_login_attempts_indexes(
+            PynamoDBToPymongoAdapterSingleton.get_instance().mongo_database
+        )
 
         always_keep = (
             '_id_', 
@@ -362,6 +365,7 @@ class InitMongo(ActionHandler):
             *resources_indexes,
             *resource_exceptions_indexes,
             *criticality_rules_indexes,
+            *login_attempt_indexes,
         )
         for model in self.models():
             _LOG.info(f'Syncing indexes for {model.Meta.table_name}')

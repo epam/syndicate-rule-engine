@@ -116,6 +116,9 @@ inputValidationMode: report
 # comma-separated list of origins allowed by CORS (e.g. 'https://ui.example.com,https://other.example.com'). Empty = no CORS origin header
 corsAllowedOrigins: ''
 
+# Comma-separated CIDRs for reverse proxies allowed to supply X-Forwarded-For.
+trustedProxyCidrs: ''
+
 # value of the Strict-Transport-Security response header. Set to '' to disable
 hstsHeader: 'max-age=31536000; includeSubDomains'
 

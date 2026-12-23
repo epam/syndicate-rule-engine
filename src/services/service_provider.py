@@ -27,14 +27,17 @@ if TYPE_CHECKING:
         EventIngestService,
         EventMappingCollector,
         EventStoreService,
+        PeriodicMappingCollector,
         S3EventMappingProvider,
         S3PeriodicMappingProvider,
-        PeriodicMappingCollector,
     )
+    from services.event_driven.events.service import JobEventsService
     from services.integration_service import IntegrationService
+    from services.job_policy_filters.service import JobPolicyBundleService
     from services.job_service import JobService
     from services.license_manager_service import LicenseManagerService
     from services.license_service import LicenseService
+    from services.login_attempt_service import LoginAttemptService
     from services.metadata import MetadataProvider
     from services.platform_service import PlatformService
     from services.rabbitmq_service import RabbitMQService
@@ -42,10 +45,10 @@ if TYPE_CHECKING:
     from services.report_delivery_service import ReportDeliveryService
     from services.report_service import ReportService
     from services.reports import ReportMetricsService
-    from services.resource_exception_service import ResourceExceptionsService
     from services.resource_criticality_service import (
         ResourceCriticalityService,
     )
+    from services.resource_exception_service import ResourceExceptionsService
     from services.resources_service import ResourcesService
     from services.rule_meta_service import RuleService
     from services.rule_source_service import RuleSourceService
@@ -53,8 +56,6 @@ if TYPE_CHECKING:
     from services.scheduled_job_service import ScheduledJobService
     from services.service_operation_service import ServiceOperationService
     from services.setting_service import CachedSettingsService
-    from services.job_policy_filters.service import JobPolicyBundleService
-    from services.event_driven.events.service import JobEventsService
 
 
 _LOG = get_logger(__name__)
@@ -110,6 +111,12 @@ class ServiceProvider(metaclass=SingletonMeta):
     @cached_property
     def users_client(self) -> BaseAuthClient:
         return self.onprem_users_client
+
+    @cached_property
+    def login_attempt_service(self) -> LoginAttemptService:
+        from services.login_attempt_service import LoginAttemptService
+
+        return LoginAttemptService()
 
     @cached_property
     def modular_client(self) -> ModularServiceProvider:

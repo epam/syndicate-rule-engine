@@ -6,21 +6,27 @@ from typing import Callable
 from bottle import Bottle, HTTPResponse, request
 
 from helpers import RequestContext
-from helpers.constants import LambdaName
-from helpers.lambda_response import SREException, LambdaResponse, \
-    ResponseFactory
+from helpers.constants import Env, LambdaName
+from helpers.lambda_response import (
+    LambdaResponse,
+    ResponseFactory,
+    SREException,
+)
 from helpers.log_helper import get_logger
-from lambdas.api_handler.handler import \
-    lambda_handler as api_handler_lambda
+from lambdas.api_handler.handler import lambda_handler as api_handler_lambda
 from lambdas.configuration_api_handler.handler import (
     lambda_handler as configuration_api_handler_lambda,
 )
 from lambdas.report_generator.handler import (
     lambda_handler as report_generator_lambda,
 )
-from validators import registry
+from onprem.api.client_ip import (
+    parse_trusted_proxy_cidrs,
+    resolve_client_ip,
+)
 from services import SERVICE_PROVIDER
 from services.clients.mongo_ssm_auth_client import UNAUTHORIZED_MESSAGE
+from validators import registry
 
 _LOG = get_logger(__name__)
 
@@ -125,11 +131,18 @@ class OnPremApiBuilder:
         LambdaName.CONFIGURATION_API_HANDLER: configuration_api_handler_lambda,
         LambdaName.REPORT_GENERATOR: report_generator_lambda,
     }
-    __slots__ = ('_endpoint_to_lambda', '_stage',)
+    __slots__ = (
+        '_endpoint_to_lambda',
+        '_stage',
+        '_trusted_proxy_networks',
+    )
 
     def __init__(self, stage: str = 'caas'):
         self._endpoint_to_lambda = {}
         self._stage = stage.strip('/')
+        self._trusted_proxy_networks = parse_trusted_proxy_cidrs(
+            Env.TRUSTED_PROXY_CIDRS.get() or ''
+        )
 
     @staticmethod
     def _build_generic_error_handler(code: HTTPStatus) -> Callable:
@@ -217,6 +230,12 @@ class OnPremApiBuilder:
                 body=resp['body'],
                 headers=resp['headers']
             )
+        source_ip = resolve_client_ip(
+            request.environ.get('REMOTE_ADDR'),
+            request.headers.get('X-Forwarded-For'),
+            self._trusted_proxy_networks,
+        )
+
         event = {
             'httpMethod': request.method,
             'path': request.path,
@@ -224,7 +243,8 @@ class OnPremApiBuilder:
             'requestContext': {
                 'stage': self._stage,
                 'resourcePath': path.replace('<', '{').replace('>', '}').replace('proxy', 'proxy+'),  # kludge
-                'path': request.fullpath
+                'path': request.fullpath,
+                'identity': {'sourceIp': source_ip},
             },
             'pathParameters': path_params
         }

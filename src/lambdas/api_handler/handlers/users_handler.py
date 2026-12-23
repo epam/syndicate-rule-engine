@@ -8,12 +8,17 @@ from modular_sdk.services.customer_service import CustomerService
 from handlers import AbstractHandler, Mapping
 from helpers import NextToken
 from helpers.constants import Endpoint, HTTPMethod, Permission, PolicyEffect
-from helpers.lambda_response import ResponseFactory, build_response
+from helpers.lambda_response import (
+    JsonLambdaResponse,
+    ResponseFactory,
+    build_response,
+)
 from helpers.log_helper import get_logger
 from helpers.time_helper import utc_datetime
 from services import SP
 from services.abs_lambda import ProcessedEvent
 from services.clients.cognito import BaseAuthClient, UserWrapper
+from services.login_attempt_service import LoginAttemptService
 from services.rbac_service import PolicyService, RoleService
 from validators.swagger_request_models import (
     BaseModel,
@@ -33,11 +38,13 @@ _LOG = get_logger(__name__)
 class UsersHandler(AbstractHandler):
     def __init__(self, user_client: BaseAuthClient,
                  customer_service: CustomerService,
-                 role_service: RoleService, policy_service: PolicyService):
+                 role_service: RoleService, policy_service: PolicyService,
+                 login_attempt_service: LoginAttemptService):
         self._user_client = user_client
         self._cs = customer_service
         self._rs = role_service
         self._ps = policy_service
+        self._login_attempt_service = login_attempt_service
 
     @classmethod
     def build(cls) -> 'UsersHandler':
@@ -45,7 +52,8 @@ class UsersHandler(AbstractHandler):
             user_client=SP.users_client,
             customer_service=SP.modular_client.customer_service(),
             role_service=SP.role_service,
-            policy_service=SP.policy_service
+            policy_service=SP.policy_service,
+            login_attempt_service=SP.login_attempt_service,
         )
 
     @property
@@ -163,18 +171,38 @@ class UsersHandler(AbstractHandler):
         return build_response(item.get_dto())
 
     @validate_kwargs
-    def signin(self, event: SignInPostModel):
+    def signin(self, event: SignInPostModel, _pe: ProcessedEvent):
         username = event.username
         password = event.password
+        client_ip = _pe['client_ip']
+        if not client_ip:
+            _LOG.error('Cannot determine client IP for sign-in request')
+            raise ResponseFactory(HTTPStatus.SERVICE_UNAVAILABLE).message(
+                'Sign-in protection is unavailable'
+            ).exc()
+
+        if retry_after := self._login_attempt_service.retry_after(
+            username, client_ip
+        ):
+            raise JsonLambdaResponse(
+                code=HTTPStatus.TOO_MANY_REQUESTS,
+                content={
+                    'message': 'Too many sign-in attempts. Try again later.'
+                },
+                headers={'Retry-After': str(retry_after)},
+            ).exc()
+
         _LOG.info('Going to initiate the authentication flow')
         auth_result = self._user_client.authenticate_user(
             username=username,
             password=password
         )
         if not auth_result:
+            self._login_attempt_service.record_failure(username, client_ip)
             raise ResponseFactory(HTTPStatus.UNAUTHORIZED).message(
                 'Incorrect username and/or password'
             ).exc()
+        self._login_attempt_service.clear_username(username)
         self._user_client.update_user_attributes(UserWrapper(
             username=event.username,
             latest_login=utc_datetime()
