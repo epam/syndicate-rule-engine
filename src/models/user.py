@@ -18,4 +18,5 @@ class User(BaseModel):
     password = BinaryAttribute(null=True)
     latest_login = UnicodeAttribute(null=True)
     created_at = UnicodeAttribute(null=True)
+    password_expiration_date = UnicodeAttribute(null=True)
 

@@ -37,6 +37,28 @@ immediate peer is in a configured trusted network.
 
 ![Users Types](./assets/access_matrix_users.png)
 
+## Password Expiration
+
+API user passwords expire according to the configured password lifetime:
+
+- A password set by the user is valid for `SRE_USER_PASSWORD_EXPIRATION_DAYS`
+  days (default `90`). Set this variable to `0` to disable expiration.
+- A password set by an administrator for another user, including the initial
+  password when creating a user, is temporary. It is valid for
+  `SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS` days (default `5`). The CLI warns
+  after user creation; the user should change the password with
+  `sre users change_password` before it expires.
+- Existing users receive an expiration date on their next sign-in.
+  `system_user` is exempt.
+- After expiration, the user cannot sign in or refresh their token. An
+  administrator can reset the password with `PATCH /users/{username}`
+  (`users:update`); this sets another temporary password. Users can change
+  their own password with `POST /users/reset-password`
+  (`users:reset_password`) without providing the old password. The new
+  password must differ from the current one.
+- Password changes revoke refresh tokens. An already-issued access token
+  remains usable until its normal expiration.
+
 ## Permissions List
 
 Here is a list of all permissions available in Syndicate Rule Engine. The grantable list is the same as the one printed

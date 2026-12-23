@@ -1,5 +1,7 @@
-from helpers.constants import Env
-from helpers.time_helper import utc_datetime
+from datetime import timedelta
+
+import pytest
+
 from models.login_attempt import (
     ATTEMPTS,
     BLOCKED_UNTIL,
@@ -15,8 +17,33 @@ from services.login_attempt_service import (
     LOCKOUT_DURATION,
     MAX_FAILED_ATTEMPTS,
 )
+from helpers.constants import SYSTEM_USER, Env
+from helpers.time_helper import utc_datetime, utc_iso
 
 from ..commons import valid_isoformat
+
+NEW_PASSWORD = 'Qwerty12345='
+
+
+def _set_expiration(username: str, value: str | None) -> None:
+    from models.user import User
+    if value is None:
+        action = User.password_expiration_date.remove()
+    else:
+        action = User.password_expiration_date.set(value)
+    User(user_id=username).update(actions=[action])
+
+
+def _get_expiration(username: str) -> str | None:
+    from models.user import User
+    return User.get_nullable(hash_key=username).password_expiration_date
+
+
+def _signin(sre_client, username: str, password: str):
+    return sre_client.request('/signin', 'POST', data={
+        'username': username,
+        'password': password
+    })
 
 
 def test_signup(sre_client):
@@ -271,26 +298,183 @@ def test_refresh_token(system_user: str, sre_client):
 
 
 def test_reset_password(system_user: str, sre_client):
-    resp = sre_client.request('/signin', 'POST', data={
-        'username': system_user[0],
-        'password': system_user[1]
-    })
+    resp = _signin(sre_client, *system_user)
     at = resp.json['access_token']
+    rt = resp.json['refresh_token']
 
-    resp = sre_client.request('/users/reset-password', 'POST', auth=at, data={'new_password': '12345'})
+    resp = sre_client.request('/users/reset-password', 'POST', auth=at, data={
+        'new_password': '12345'
+    })
     assert resp.status_code == 400
 
-    resp = sre_client.request('/users/reset-password', 'POST', auth=at, data={'new_password': 'Qwerty12345='})
+    resp = sre_client.request('/users/reset-password', 'POST', auth=at, data={
+        'new_password': NEW_PASSWORD
+    })
     assert resp.status_code == 204
 
-    assert sre_client.request('/signin', 'POST', data={
-        'username': system_user[0],
-        'password': system_user[1]
-    }).status_code == 401
+    # refresh chain is revoked after the password change
+    assert sre_client.request(
+        '/refresh', 'POST', data={'refresh_token': rt}
+    ).status_code == 401
 
-    assert sre_client.request('/signin', 'POST', data={
-        'username': system_user[0],
-        'password': 'Qwerty12345='
-    }).status_code == 200
+    assert _signin(sre_client, *system_user).status_code == 401
+    resp = _signin(sre_client, system_user[0], NEW_PASSWORD)
+    assert resp.status_code == 200
+    at = resp.json['access_token']
+
+    resp = sre_client.request('/users/reset-password', 'POST', auth=at, data={
+        'new_password': NEW_PASSWORD
+    })
+    assert resp.status_code == 400
+    assert resp.json == {
+        'message': 'New password must differ from the current one'
+    }
 
 
+def test_reset_password_sets_expiration(system_user: str, sre_client):
+    at = _signin(sre_client, *system_user).json['access_token']
+    _set_expiration(system_user[0], utc_iso(utc_datetime() + timedelta(1)))
+    resp = sre_client.request('/users/reset-password', 'POST', auth=at, data={
+        'new_password': NEW_PASSWORD
+    })
+    assert resp.status_code == 204
+    expiration = utc_datetime(_get_expiration(system_user[0]))
+    assert expiration > utc_datetime() + timedelta(days=89)
+
+
+def test_signin_sets_password_expiration(system_user: str, sre_client):
+    assert _get_expiration(system_user[0]) is None
+
+    resp = _signin(sre_client, *system_user)
+    assert resp.status_code == 200
+    expiration = resp.json['password_expiration_date']
+    assert valid_isoformat(expiration)
+    assert expiration == _get_expiration(system_user[0])
+    assert utc_datetime(expiration) > utc_datetime() + timedelta(days=89)
+
+    resp = sre_client.request(
+        '/users/whoami', 'GET', auth=resp.json['access_token']
+    )
+    assert resp.json['data']['password_expiration_date'] == expiration
+
+
+def test_signin_expired_password(system_user: str, sre_client):
+    resp = _signin(sre_client, *system_user)
+    assert resp.status_code == 200
+    rt = resp.json['refresh_token']
+
+    _set_expiration(system_user[0], utc_iso(utc_datetime() - timedelta(1)))
+
+    resp = _signin(sre_client, *system_user)
+    assert resp.status_code == 401
+    assert resp.json == {
+        'message': 'Password has expired. Ask your administrator to reset it'
+    }
+    assert sre_client.request(
+        '/refresh', 'POST', data={'refresh_token': rt}
+    ).status_code == 401
+
+    # wrong password does not reveal that the password has expired
+    resp = _signin(sre_client, system_user[0], 'Invalid12345=')
+    assert resp.json == {'message': 'Incorrect username and/or password'}
+
+
+def test_refresh_expired_password(system_user: str, sre_client):
+    rt = _signin(sre_client, *system_user).json['refresh_token']
+    _set_expiration(system_user[0], utc_iso(utc_datetime() - timedelta(1)))
+    assert sre_client.request(
+        '/refresh', 'POST', data={'refresh_token': rt}
+    ).status_code == 401
+
+
+def test_system_user_password_never_expires(system_user: str, sre_client,
+                                            mocked_mongo_client):
+    from models.user import User
+    col = mocked_mongo_client[Env.MONGO_DATABASE.get()][User.Meta.table_name]
+    item = col.find_one({'user_id': system_user[0]}, {'_id': 0})
+    item['user_id'] = SYSTEM_USER
+    item['password_expiration_date'] = utc_iso(
+        utc_datetime() - timedelta(1)
+    )
+    col.insert_one(item)
+
+    resp = _signin(sre_client, SYSTEM_USER, system_user[1])
+    assert resp.status_code == 200
+    assert 'password_expiration_date' not in resp.json
+
+
+@pytest.fixture
+def expiration_disabled():
+    Env.USER_PASSWORD_EXPIRATION_DAYS.set('0')
+    yield
+    Env.USER_PASSWORD_EXPIRATION_DAYS.discard()
+
+
+def test_password_expiration_disabled(system_user: str, sre_client,
+                                      expiration_disabled):
+    _set_expiration(system_user[0], utc_iso(utc_datetime() - timedelta(1)))
+    resp = _signin(sre_client, *system_user)
+    assert resp.status_code == 200
+    assert 'password_expiration_date' not in resp.json
+
+    resp = sre_client.request('/users/reset-password', 'POST',
+                              auth=resp.json['access_token'], data={
+        'new_password': NEW_PASSWORD
+    })
+    assert resp.status_code == 204
+    assert _get_expiration(system_user[0]) is None
+
+
+def test_admin_sets_temporary_password(system_user: str, sre_client):
+    from services import SP
+    SP.role_service.save(SP.role_service.create(
+        customer=Env.SYSTEM_CUSTOMER_NAME.get(),
+        name='system',
+        expiration=None,
+        policies=['system'],
+        description='system role',
+    ))
+    at = _signin(sre_client, *system_user).json['access_token']
+    resp = sre_client.request('/users', 'POST', auth=at, data={
+        'username': 'user1',
+        'role_name': 'system',
+        'password': NEW_PASSWORD,
+        'customer_id': Env.SYSTEM_CUSTOMER_NAME.get()
+    })
+    assert resp.status_code == 200, resp.json
+    expiration = utc_datetime(resp.json['data']['password_expiration_date'])
+    assert utc_datetime() + timedelta(days=4) < expiration
+    assert expiration < utc_datetime() + timedelta(days=6)
+
+    # the user changes the temporary password and gets the regular period
+    user_at = _signin(sre_client, 'user1', NEW_PASSWORD).json['access_token']
+    resp = sre_client.request('/users/reset-password', 'POST', auth=user_at,
+                              data={
+        'new_password': 'Qwerty123456='
+    })
+    assert resp.status_code == 204
+    assert utc_datetime(_get_expiration('user1')) > (
+        utc_datetime() + timedelta(days=89)
+    )
+
+    # admin resets the expired password of another user
+    _set_expiration('user1', utc_iso(utc_datetime() - timedelta(1)))
+    assert _signin(sre_client, 'user1', 'Qwerty123456=').status_code == 401
+    resp = sre_client.request('/users/user1', 'PATCH', auth=at, data={
+        'password': 'Qwerty1234567=',
+        'customer_id': Env.SYSTEM_CUSTOMER_NAME.get()
+    })
+    assert resp.status_code == 200, resp.json
+    expiration = utc_datetime(resp.json['data']['password_expiration_date'])
+    assert expiration < utc_datetime() + timedelta(days=6)
+    assert _signin(sre_client, 'user1', 'Qwerty1234567=').status_code == 200
+
+    # admin changes his own password via PATCH, it is not temporary
+    resp = sre_client.request(f'/users/{system_user[0]}', 'PATCH', auth=at,
+                              data={
+        'password': NEW_PASSWORD,
+        'customer_id': Env.SYSTEM_CUSTOMER_NAME.get()
+    })
+    assert resp.status_code == 200, resp.json
+    expiration = utc_datetime(resp.json['data']['password_expiration_date'])
+    assert expiration > utc_datetime() + timedelta(days=89)

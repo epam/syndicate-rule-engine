@@ -122,6 +122,12 @@ trustedProxyCidrs: ''
 # value of the Strict-Transport-Security response header. Set to '' to disable
 hstsHeader: 'max-age=31536000; includeSubDomains'
 
+# number of days a password is valid after the user sets it. 0 disables
+# password expiration
+userPasswordExpirationDays: 90
+# number of days a password set by an admin for another user is valid
+userTempPasswordExpirationDays: 5
+
 # minio presigned url configuration (any value is considered as true)
 minioPresignedUrl: ''
 minioPresignedUrlPublicIpv4: ''

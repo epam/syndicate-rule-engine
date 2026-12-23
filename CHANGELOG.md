@@ -22,8 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Skip character checks on values under fields whose names look like secrets; size limits still apply.
     - `POST /event` is exempt from the control/invisible-character rules.
     - Limit findings to 50 per request, summarize report-mode logs, and indicate omitted findings in capped 400 responses.
+- Added password expiration for API users:
+    - A password expires `SRE_USER_PASSWORD_EXPIRATION_DAYS` (default `90`) days after the user sets it. Set `0` to disable expiration.
+    - A password that an admin sets for another user (`POST /users`, `PATCH /users/{username}`) is temporary and expires after `SRE_USER_TEMP_PASSWORD_EXPIRATION_DAYS` (default `5`) days.
+    - `POST /signin` returns 401 `Password has expired` and `POST /refresh` is denied after expiration. An admin resets the password with `PATCH /users/{username}`.
+    - Existing users get the expiration date on their next sign-in. `system_user` is exempt.
+    - `POST /signin`, `POST /refresh` and user responses return `password_expiration_date`.
+    - Changing a password revokes the user's refresh tokens.
 
 ### Changed
+- `POST /users/reset-password` rejects a new password equal to the current one
 - Updated versions of dependencies:
     - `billiard` from `~=4.2.4` to `~=4.3.2`
     - `celery` from `~=5.6.3` to `~=5.7.0` (with the `redis` extra)

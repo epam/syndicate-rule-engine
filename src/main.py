@@ -20,6 +20,7 @@ from helpers.constants import (
     DEFAULT_RULES_METADATA_REPO_ACCESS_SSM_NAME,
     DEFAULT_SYSTEM_CUSTOMER,
     PRIVATE_KEY_SECRET_NAME,
+    SYSTEM_USER,
     Env,
     Permission,
     SettingKey,
@@ -56,8 +57,6 @@ INIT_ACTION = 'init'
 
 DEFAULT_HOST = '0.0.0.0'
 DEFAULT_PORT = 8000
-
-SYSTEM_USER = 'system_user'
 
 DEPLOYMENT_DIR = Path(__file__).parent.parent / 'deployment'
 DEPLOYMENT_ARTIFACTS_DIR = DEPLOYMENT_DIR / 'artifacts'
