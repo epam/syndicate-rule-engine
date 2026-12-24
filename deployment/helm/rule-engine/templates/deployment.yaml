@@ -30,6 +30,23 @@ spec:
       annotations:
         rollme: {{ randAlphaNum 5 | quote }}
     spec:
+      volumes:
+        - name: sre-logs
+          hostPath:
+            path: {{ .Values.logsHostPath | quote }}
+            type: DirectoryOrCreate
+      initContainers:
+        - name: volume-permissions
+          image: busybox:1.28
+          imagePullPolicy: IfNotPresent
+          command:
+            - chown
+            - -R
+            - 1001:1337
+            - {{ .Values.logsDirectory | quote }}
+          volumeMounts:
+            - name: sre-logs
+              mountPath: {{ .Values.logsDirectory | quote }}
       containers:
         - name: rule-engine
           image: "{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
@@ -53,5 +70,8 @@ spec:
             - containerPort: 8000
               name: http
               protocol: TCP
+          volumeMounts:
+            - name: sre-logs
+              mountPath: {{ .Values.logsDirectory | quote }}
           {{- include "rule-engine.envs" . | nindent 10 }}
       restartPolicy: Always

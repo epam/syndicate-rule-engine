@@ -104,6 +104,10 @@ logLevel: ERROR
 executorLogLevel: ERROR
 executorCCLogLevel: ERROR
 executorLogsFilename:
+# App logs are also emitted to stdout. This directory is a dedicated node-local volume.
+logsDirectory: /var/log/sre
+logsHostPath: /data/rule-engine-logs
+logsRetentionDays: 30
 allowSimultaneousJobsForOneTenant: false
 dojoPayloadSizeLimitBytes:
 metricsExpirationDays: 90

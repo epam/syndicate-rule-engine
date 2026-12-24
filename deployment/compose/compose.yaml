@@ -2,6 +2,8 @@
 # deployment/helm/rule-engine/templates/_envs.tpl
 x-rule-engine-env: &rule-engine-env
   SRE_LOG_LEVEL: "${SRE_LOG_LEVEL:-DEBUG}"
+  SRE_LOGS_DIRECTORY: "${SRE_LOGS_DIRECTORY:-/var/log/sre}"
+  SRE_LOGS_RETENTION_DAYS: "${SRE_LOGS_RETENTION_DAYS:-30}"
   SRE_INPUT_VALIDATION_MODE: "${SRE_INPUT_VALIDATION_MODE:-report}"
   SRE_CELERY_LOG_LEVEL: "${SRE_CELERY_LOG_LEVEL:-DEBUG}"
   SRE_BATCH_JOB_LOG_LEVEL: "${SRE_BATCH_JOB_LOG_LEVEL:-ERROR}"
@@ -89,7 +91,8 @@ services:
     container_name: rule-engine-data-init
     volumes:
       - rule-engine-data:/data
-    command: ["chown", "-R", "1001:1337", "/data"]
+      - rule-engine-logs:/logs
+    command: ["sh", "-c", "chown -R 1001:1337 /data /logs"]
     restart: "no"
     profiles:
       - rule-engine
@@ -105,6 +108,7 @@ services:
     entrypoint: ["/src/entrypoint.sh", "celeryworker"]
     volumes:
       - rule-engine-data:/data
+      - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
     depends_on:
       rule-engine-data-init:
         condition: service_completed_successfully
@@ -118,6 +122,7 @@ services:
         condition: service_started
     environment:
       <<: *rule-engine-env
+      SRE_LOG_DEPLOYMENT_NAME: rule-engine-celeryworker
     # Host machine (e.g. Minikube API https://host.docker.internal:6443)
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -135,6 +140,7 @@ services:
     entrypoint: ["/src/entrypoint.sh", "celerybeat"]
     volumes:
       - rule-engine-data:/data
+      - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
     depends_on:
       rule-engine-data-init:
         condition: service_completed_successfully
@@ -148,6 +154,7 @@ services:
         condition: service_started
     environment:
       <<: *rule-engine-env
+      SRE_LOG_DEPLOYMENT_NAME: rule-engine-celerybeat
       SRE_CELERY_TIMEZONE: "${SRE_CELERY_TIMEZONE:-UTC}"
       # beat schedules; an empty value disables the task
       SRE_CELERY_MAKE_FINDINGS_SNAPSHOTS_SCHEDULE: "${SRE_CELERY_MAKE_FINDINGS_SNAPSHOTS_SCHEDULE:-0 */12 * * *}"
@@ -177,6 +184,7 @@ services:
     entrypoint: ["/src/entrypoint.sh", "api"]
     volumes:
       - rule-engine-data:/data
+      - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
     depends_on:
       rule-engine-data-init:
         condition: service_completed_successfully
@@ -190,6 +198,7 @@ services:
         condition: service_started
     environment:
       <<: *rule-engine-env
+      SRE_LOG_DEPLOYMENT_NAME: rule-engine
       SRE_GUNICORN_WORKERS: "${SRE_GUNICORN_WORKERS:-2}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/caas/health/live', timeout=5)"]
@@ -215,6 +224,7 @@ services:
       - "${SRE_EVENT_CONSUMER_PORT:-8081}:${SRE_EVENT_CONSUMER_PORT:-8081}"
     volumes:
       - rule-engine-data:/data
+      - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
     depends_on:
       rule-engine-data-init:
         condition: service_completed_successfully
@@ -228,6 +238,7 @@ services:
         condition: service_started
     environment:
       <<: *rule-engine-env
+      SRE_LOG_DEPLOYMENT_NAME: rule-engine-event-sources-consumer
       SRE_EVENT_CONSUMER_PORT: "${SRE_EVENT_CONSUMER_PORT:-8081}"
     healthcheck:
       test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('SRE_EVENT_CONSUMER_PORT', '8081'), timeout=5)"]
@@ -337,6 +348,7 @@ volumes:
   # Retained for upgrades from the former Redis service.
   redis-data:
   rule-engine-data:
+  rule-engine-logs:
 configs:
   vault_config:
     content: |
