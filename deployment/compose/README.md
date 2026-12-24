@@ -31,6 +31,19 @@ Optionally generate random envs:
 python generate_random_envs.py --rule-engine >> .env
 ```
 
+### SRE application log files
+
+SRE emits application logs to container stdout. It also writes
+size-rotated files to `SRE_LOGS_DIRECTORY` (default `/var/log/sre`) under
+UTC `YYYY/MM/DD` directories. Filenames start with the Compose service identity
+and include the container identity to distinguish replicas, for example
+`rule-engine-<pod-id>.log`. Each file is limited to 5 MiB with two backups;
+`SRE_LOGS_RETENTION_DAYS` defaults to 30 and can be set to `0` to disable
+age-based cleanup. A dedicated `rule-engine-logs` named volume is mounted there
+by each SRE service, so these files survive container recreation as long as
+that volume is retained. Removing volumes (for example, with
+`docker compose down -v`) also removes the logs.
+
 ### Where to find system passwords
 
 All "system" credentials (`SRE_SYSTEM_USER_PASSWORD`, `MODULAR_API_INIT_PASSWORD`,

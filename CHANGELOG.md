@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [5.24.0] - Unreleased
 
 ### Added
+- Added UTC date-partitioned, size-rotated SRE application log files with deployment-prefixed names and 30-day default retention while retaining stdout logging
 - Added server-side sign-in protection: five failed attempts per username or client IP within 15 minutes trigger a 15-minute cooldown and HTTP 429 with `Retry-After`
 - Added the Kubernetes RBAC relations graph of a single object: `GET /reports/rbac/platforms/k8s/{platform_id}/graph/latest`, `GET /reports/rbac/graph/jobs/{job_id}`
 - Added the Kubernetes workloads graph of a single object (pods with their owners and service accounts): `GET /reports/workloads/platforms/k8s/{platform_id}/graph/latest`, `GET /reports/workloads/graph/jobs/{job_id}`

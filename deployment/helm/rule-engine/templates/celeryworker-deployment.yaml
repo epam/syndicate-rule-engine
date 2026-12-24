@@ -29,14 +29,25 @@ spec:
         - name: rule-engine-storage
           persistentVolumeClaim:
             claimName: {{ include "rule-engine.fullname" . }}
+        - name: sre-logs
+          hostPath:
+            path: {{ .Values.logsHostPath | quote }}
+            type: DirectoryOrCreate
       initContainers: # TODO: how can we change permissions in some other way?
         - name: volume-permissions
           image: busybox:1.28
           imagePullPolicy: IfNotPresent
-          command: [ "chown", "-R", "1001:1337", "/data" ]
+          command:
+            - chown
+            - -R
+            - 1001:1337
+            - /data
+            - {{ .Values.logsDirectory | quote }}
           volumeMounts:
             - name: rule-engine-storage
               mountPath: /data
+            - name: sre-logs
+              mountPath: {{ .Values.logsDirectory | quote }}
       containers:
         - name: rule-engine-celery-worker
           args: ["celeryworker"]
@@ -54,5 +65,7 @@ spec:
           volumeMounts:
             - name: rule-engine-storage
               mountPath: "/data"
+            - name: sre-logs
+              mountPath: {{ .Values.logsDirectory | quote }}
           {{- include "rule-engine.envs" . | nindent 10 }}
       restartPolicy: Always

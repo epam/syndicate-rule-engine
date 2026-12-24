@@ -586,6 +586,9 @@ class Env(EnvEnum):
         DEFAULT_SYSTEM_CUSTOMER,
     )
     LOG_LEVEL = 'SRE_LOG_LEVEL', ('CAAS_LOG_LEVEL',), 'INFO'
+    LOGS_DIRECTORY = 'SRE_LOGS_DIRECTORY', ()
+    LOGS_RETENTION_DAYS = 'SRE_LOGS_RETENTION_DAYS', (), '30'
+    LOG_DEPLOYMENT_NAME = 'SRE_LOG_DEPLOYMENT_NAME', ()
     CORS_ALLOWED_ORIGINS = 'SRE_CORS_ALLOWED_ORIGINS', ()
     # value of the Strict-Transport-Security response header. Set to an
     # empty string '' to disable the header
