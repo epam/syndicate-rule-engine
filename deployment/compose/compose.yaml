@@ -99,7 +99,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine-celeryworker:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.24.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -131,7 +131,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine-celerybeat:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.24.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -173,7 +173,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.24.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
@@ -213,7 +213,7 @@ services:
     networks:
       - rule-engine-net
   rule-engine-event-sources-consumer:
-    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.23.0}}
+    image: ${RULE_ENGINE_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/rule-engine:${RULE_ENGINE_VERSION:-5.24.0}}
     build:
       context: ../..
       dockerfile: src/onprem/Dockerfile-opensource-uv
