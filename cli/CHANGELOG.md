@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sre login` warns if the password expires within 7 days, and `sre whoami` shows `password_expiration_date`
 - `sre users create` warns when the new user's password is temporary and includes its expiration date
 
+### Removed
+- Removed the deprecated `sre job submit` and `sre job submit_k8s` commands; use `sre job scan aws|azure|gcp|k8s`
+
 ## [5.23.0] - 2026-12-04
 
 ### Added
