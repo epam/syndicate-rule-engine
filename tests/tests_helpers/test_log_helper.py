@@ -45,7 +45,7 @@ def test_build_logging_config_keeps_console_and_adds_pod_file(
     monkeypatch, tmp_path
 ):
     monkeypatch.setenv('SRE_LOGS_DIRECTORY', str(tmp_path))
-    monkeypatch.setenv('SRE_LOGS_RETENTION_DAYS', '30')
+    monkeypatch.delenv('SRE_LOGS_RETENTION_DAYS', raising=False)
     monkeypatch.setenv('SRE_LOG_DEPLOYMENT_NAME', 'rule-engine')
     monkeypatch.setenv('HOSTNAME', 'api/pod')
 
@@ -64,7 +64,7 @@ def test_build_logging_config_keeps_console_and_adds_pod_file(
         config['handlers']['pod_file_handler']['backupCount']
         == LOG_BACKUP_COUNT
     )
-    assert config['handlers']['pod_file_handler']['retention_days'] == 30
+    assert config['handlers']['pod_file_handler']['retention_days'] == 7
     assert config['loggers']['rule_engine']['handlers'] == [
         'console_handler',
         'pod_file_handler',

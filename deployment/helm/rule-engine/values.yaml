@@ -107,7 +107,7 @@ executorLogsFilename:
 # App logs are also emitted to stdout. This directory is a dedicated node-local volume.
 logsDirectory: /var/log/sre
 logsHostPath: /data/rule-engine-logs
-logsRetentionDays: 30
+logsRetentionDays: 7
 allowSimultaneousJobsForOneTenant: false
 dojoPayloadSizeLimitBytes:
 metricsExpirationDays: 90
