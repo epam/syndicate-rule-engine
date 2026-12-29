@@ -5,13 +5,11 @@ import json
 import logging.config
 import secrets
 import string
-from argparse import Action, _MutuallyExclusiveGroup
-from enum import Flag
-
 import sys
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Literal, Iterable
+from typing import Any, Literal
 
 from modular_sdk.models.pynamongo.indexes_creator import IndexesCreator
 
@@ -25,12 +23,11 @@ from helpers.constants import (
     Permission,
     SettingKey,
 )
-from helpers.log_helper import setup_logging
+from helpers.log_helper import build_pod_file_handler_config, setup_logging
 from onprem.api.app import OnPremApiBuilder
 from services import SP
 from services.openapi_spec_generator import OpenApiGenerator
 from services.reports_bucket import ReportsBucketKeysBuilder
-
 
 SRC = Path(__file__).parent.resolve()
 
@@ -84,25 +81,32 @@ def gen_password(digits: int = 20) -> str:
     return password
 
 
-logging.config.dictConfig(
-    {
-        'version': 1,
-        'disable_existing_loggers': False,
-        'formatters': {
-            'console_formatter': {'format': '%(levelname)s - %(message)s'}
-        },
-        'handlers': {
-            'console_handler': {
-                'class': 'logging.StreamHandler',
-                'formatter': 'console_formatter',
-            }
-        },
-        'loggers': {
-            '__main__': {'level': 'DEBUG', 'handlers': ['console_handler']},
-            'modular_sdk': {'level': 'INFO', 'handlers': ['console_handler']},
-        },
-    }
-)
+logging_config: dict[str, Any] = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'console_formatter': {'format': '%(levelname)s - %(message)s'}
+    },
+    'handlers': {
+        'console_handler': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'console_formatter',
+        }
+    },
+    'loggers': {
+        '__main__': {'level': 'DEBUG', 'handlers': ['console_handler']},
+        'modular_sdk': {'level': 'INFO', 'handlers': ['console_handler']},
+    },
+}
+if logs_directory := Env.LOGS_DIRECTORY.get():
+    logging_config['handlers']['pod_file_handler'] = (
+        build_pod_file_handler_config(logs_directory)
+    )
+    for logger_name in ('__main__', 'modular_sdk'):
+        logging_config['loggers'][logger_name]['handlers'].append(
+            'pod_file_handler'
+        )
+logging.config.dictConfig(logging_config)
 _LOG = logging.getLogger(__name__)
 
 
