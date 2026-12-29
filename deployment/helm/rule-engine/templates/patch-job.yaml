@@ -27,6 +27,6 @@ spec:
         - name: rule-engine-patch
           image: "{{ .Values.patch.image.repository }}:{{ .Values.patch.image.tag }}"
           imagePullPolicy: {{ .Values.patch.image.pullPolicy }}
-          {{- include "rule-engine.envs" . | nindent 10 }}
+          {{- include "rule-engine.envs" (merge (dict "disableLogs" true) .) | nindent 10 }}
       restartPolicy: OnFailure
 {{- end }}
