@@ -123,11 +123,10 @@ class ProcessSafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
     def _cleanup_old_logs(self, current_date: date) -> None:
         if self.retention_days == 0 or self._last_cleanup_date == current_date:
             return
+        if not self.logs_directory.exists():
+            return
         cutoff_date = current_date - timedelta(days=self.retention_days - 1)
         with self._file_lock(self.retention_lock_filename):
-            if not self.logs_directory.exists():
-                self._last_cleanup_date = current_date
-                return
             for year_directory in self.logs_directory.iterdir():
                 if (
                     not year_directory.is_dir()
@@ -159,6 +158,10 @@ class ProcessSafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
                             continue
                         if directory_date < cutoff_date:
                             shutil.rmtree(day_directory)
+                    if not any(month_directory.iterdir()):
+                        month_directory.rmdir()
+                if not any(year_directory.iterdir()):
+                    year_directory.rmdir()
             self._last_cleanup_date = current_date
 
     def emit(self, record: logging.LogRecord) -> None:
@@ -169,14 +172,19 @@ class ProcessSafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
             self._cleanup_old_logs(record_date)
             self.lock_filename = f'{filename}.lock'
             with self._file_lock(self.lock_filename):
-                if self.stream is not None:
-                    self.stream.close()
-                    self.stream = None
-                self.baseFilename = filename
-                self.stream = self._open()
-                if self.shouldRollover(record):
-                    self.doRollover()
-                logging.FileHandler.emit(self, record)
+                try:
+                    if self.stream is not None:
+                        self.stream.close()
+                        self.stream = None
+                    self.baseFilename = filename
+                    self.stream = self._open()
+                    if self.shouldRollover(record):
+                        self.doRollover()
+                    logging.FileHandler.emit(self, record)
+                finally:
+                    stream, self.stream = self.stream, None
+                    if stream is not None:
+                        stream.close()
         except OSError:
             self.handleError(record)
 

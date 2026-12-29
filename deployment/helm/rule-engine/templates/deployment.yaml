@@ -41,7 +41,6 @@ spec:
           imagePullPolicy: IfNotPresent
           command:
             - chown
-            - -R
             - 1001:1337
             - {{ .Values.logsDirectory | quote }}
           volumeMounts:

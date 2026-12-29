@@ -132,6 +132,68 @@ def test_rotating_handler_prunes_logs_outside_retention(tmp_path):
     assert retained_directory.exists()
 
 
+def test_rotating_handler_removes_empty_retention_parents(tmp_path):
+    expired_directory = tmp_path / '2024' / '12' / '30'
+    expired_directory.mkdir(parents=True)
+
+    handler = ProcessSafeRotatingFileHandler(
+        logs_directory=str(tmp_path),
+        deployment_name='rule-engine',
+        pod_name='worker-pod',
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT,
+        retention_days=1,
+    )
+    handler._cleanup_old_logs(date(2025, 1, 1))
+    handler.close()
+
+    assert not (tmp_path / '2024').exists()
+
+
+def test_rotating_handler_cleanup_handles_missing_logs_directory(tmp_path):
+    logs_directory = tmp_path / 'missing'
+    handler = ProcessSafeRotatingFileHandler(
+        logs_directory=str(logs_directory),
+        deployment_name='rule-engine',
+        pod_name='worker-pod',
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT,
+        retention_days=1,
+    )
+
+    handler._cleanup_old_logs(date(2025, 1, 1))
+
+    assert not logs_directory.exists()
+    handler.close()
+
+
+def test_rotating_handler_closes_stream_after_each_emit(tmp_path):
+    handler = ProcessSafeRotatingFileHandler(
+        logs_directory=str(tmp_path),
+        deployment_name='rule-engine',
+        pod_name='worker-pod',
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT,
+        retention_days=0,
+    )
+    handler.setFormatter(logging.Formatter('%(message)s'))
+    record = logging.LogRecord(
+        'rule_engine', logging.INFO, __file__, 1, 'record', (), None
+    )
+    record.created = TEST_LOG_TIME.timestamp()
+
+    handler.emit(record)
+
+    assert handler.stream is None
+    filename = (
+        tmp_path
+        / TEST_LOG_TIME.strftime('%Y/%m/%d')
+        / 'rule-engine-worker-pod.log'
+    )
+    assert filename.read_text(encoding='utf-8').strip() == 'record'
+    handler.close()
+
+
 def test_rotating_handler_serializes_process_writes(tmp_path):
     context = multiprocessing.get_context('spawn')
     processes = [

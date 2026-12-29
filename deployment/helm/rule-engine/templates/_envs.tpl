@@ -89,6 +89,7 @@ env:
     value: {{ .Values.noProxy }}
   - name: SRE_LOG_LEVEL
     value: {{ .Values.logLevel }}
+  {{- if not .disableLogs }}
   - name: SRE_LOGS_DIRECTORY
     value: {{ .Values.logsDirectory | quote }}
   - name: SRE_LOGS_RETENTION_DAYS
@@ -97,6 +98,7 @@ env:
     valueFrom:
       fieldRef:
         fieldPath: metadata.labels['app.kubernetes.io/name']
+  {{- end }}
   - name: SRE_INPUT_VALIDATION_MODE
     value: {{ .Values.inputValidationMode | default "report" | quote }}
   {{- if not (kindIs "invalid" .Values.userPasswordExpirationDays) }}

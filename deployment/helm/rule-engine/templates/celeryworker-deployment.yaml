@@ -38,10 +38,10 @@ spec:
           image: busybox:1.28
           imagePullPolicy: IfNotPresent
           command:
-            - chown
-            - -R
-            - 1001:1337
-            - /data
+            - sh
+            - -c
+            - chown -R 1001:1337 /data && chown 1001:1337 "$1"
+            - --
             - {{ .Values.logsDirectory | quote }}
           volumeMounts:
             - name: rule-engine-storage

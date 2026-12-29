@@ -5,13 +5,11 @@ import json
 import logging.config
 import secrets
 import string
-from argparse import Action, _MutuallyExclusiveGroup
-from enum import Flag
-
 import sys
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Literal, Iterable
+from typing import Any, Literal
 
 from modular_sdk.models.pynamongo.indexes_creator import IndexesCreator
 
@@ -30,7 +28,6 @@ from onprem.api.app import OnPremApiBuilder
 from services import SP
 from services.openapi_spec_generator import OpenApiGenerator
 from services.reports_bucket import ReportsBucketKeysBuilder
-
 
 SRC = Path(__file__).parent.resolve()
 
@@ -84,7 +81,7 @@ def gen_password(digits: int = 20) -> str:
     return password
 
 
-logging_config = {
+logging_config: dict[str, Any] = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {
