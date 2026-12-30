@@ -69,6 +69,16 @@ spec:
             - containerPort: 8000
               name: http
               protocol: TCP
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1337
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: sre-logs
               mountPath: {{ .Values.logsDirectory | quote }}

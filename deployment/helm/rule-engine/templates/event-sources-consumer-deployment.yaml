@@ -76,6 +76,12 @@ spec:
             runAsNonRoot: true
             runAsUser: 1001
             runAsGroup: 1337
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: rule-engine-storage
               mountPath: "/data"
