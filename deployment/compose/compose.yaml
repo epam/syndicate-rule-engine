@@ -37,6 +37,15 @@ x-rule-engine-env: &rule-engine-env
   HTTPS_PROXY: "${HTTPS_PROXY:-}"
   NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,169.254.169.254,mongo,vault,minio,redis,modular-api,modular-service,nginx}"
 
+# Least-privilege settings shared by every rule-engine service — the
+# compose counterpart of the securityContext in the Helm deployments
+x-rule-engine-security: &rule-engine-security
+  user: "1001:1337"
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
 services:
   modular-api:
     image: ${MODULAR_API_IMAGE:-public.ecr.aws/x4s4z8e1/syndicate/modular-api:${MODULAR_API_VERSION:-4.4.2-rule-engine-5.23.0}}
@@ -106,6 +115,7 @@ services:
     container_name: rule-engine-celeryworker
     restart: always
     entrypoint: ["/src/entrypoint.sh", "celeryworker"]
+    <<: *rule-engine-security
     volumes:
       - rule-engine-data:/data
       - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
@@ -138,6 +148,7 @@ services:
     container_name: rule-engine-celerybeat
     restart: always
     entrypoint: ["/src/entrypoint.sh", "celerybeat"]
+    <<: *rule-engine-security
     volumes:
       - rule-engine-data:/data
       - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
@@ -182,6 +193,7 @@ services:
       - "8000:8000"
     restart: always
     entrypoint: ["/src/entrypoint.sh", "api"]
+    <<: *rule-engine-security
     volumes:
       - rule-engine-data:/data
       - rule-engine-logs:${SRE_LOGS_DIRECTORY:-/var/log/sre}
@@ -220,6 +232,7 @@ services:
     container_name: rule-engine-event-sources-consumer
     restart: always
     entrypoint: ["/src/entrypoint.sh", "event_sources_consumer"]
+    <<: *rule-engine-security
     ports:
       - "${SRE_EVENT_CONSUMER_PORT:-8081}:${SRE_EVENT_CONSUMER_PORT:-8081}"
     volumes:

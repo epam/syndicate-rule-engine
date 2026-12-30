@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the character class in the S3 key sanitization (`!-_` was treated as a range), so `\`, `:`, `<`, `>`, `?`, `#`, `@` and similar characters in keys are now replaced, and `.` / `..` key segments are neutralized. Newly built keys of metrics and rulesets whose names contain such characters differ from the previously built ones
 - Line breaks in log messages are escaped to prevent log forging
 - `tags_filters` of `GET /resources/exceptions` is parsed as a JSON list instead of with `ast.literal_eval`. A single `Key=Value` filter no longer fails with 500
+- Rule Engine containers (API, Celery worker and beat, event sources consumer) run with least privileges in Helm and Docker Compose: as non-root user `1001:1337`, with all Linux capabilities dropped and privilege escalation disabled (`allowPrivilegeEscalation: false` and `RuntimeDefault` seccomp in Helm, `no-new-privileges` in Compose). The API deployment now sets a `securityContext` too
 
 ## [5.23.0] - 2026-12-04
 
