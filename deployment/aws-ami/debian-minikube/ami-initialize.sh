@@ -22,28 +22,71 @@ SRE_LOCAL_PATH="${SRE_LOCAL_PATH:-/usr/local/sre}"
 LM_API_LINK="${LM_API_LINK:-https://lm.syndicate.team}"
 GITHUB_REPO="${GITHUB_REPO:-epam/syndicate-rule-engine}"
 
-FIRST_USER="${FIRST_USER:-$(getent passwd 1000 | cut -d : -f 1)}"
+FIRST_USER="${FIRST_USER:-$(python3 -c 'import pwd; print(pwd.getpwuid(1000).pw_name)')}"
 DO_NOT_ACTIVATE_LICENSE="${DO_NOT_ACTIVATE_LICENSE:-}"
+
+resolve_user_field() {
+  python3 - "$1" "$2" <<'PY'
+import grp
+import pwd
+import sys
+
+try:
+    account = pwd.getpwnam(sys.argv[1])
+except KeyError:
+    sys.exit(f'OS user {sys.argv[1]!r} was not found')
+if account.pw_uid < 1000 or not account.pw_dir:
+    sys.exit(f'FIRST_USER must be a regular non-root account: {sys.argv[1]!r}')
+
+if sys.argv[2] == 'home':
+    print(account.pw_dir)
+elif sys.argv[2] == 'group':
+    print(grp.getgrgid(account.pw_gid).gr_name)
+PY
+}
+
+resolve_command_path() {
+  python3 - "$1" <<'PY'
+import shutil
+import sys
+
+path = shutil.which(sys.argv[1])
+if not path:
+    sys.exit(f"Could not resolve executable {sys.argv[1]!r}")
+print(path)
+PY
+}
+
+FIRST_USER_HOME="$(resolve_user_field "$FIRST_USER" home)" || {
+  echo "Could not resolve a regular OS user home for $FIRST_USER" >&2
+  exit 1
+}
+FIRST_USER_GROUP="$(resolve_user_field "$FIRST_USER" group)" || {
+  echo "Could not resolve the primary group for $FIRST_USER" >&2
+  exit 1
+}
 
 # NOTE: Keep in sync with ami-initialize.sh / sre-init.sh
 readonly SUPPORT_EMAIL="SupportSyndicateTeam@epam.com"
 
-log() { echo "[INFO] $(date) $1" >>"$LOG_PATH"; }
-log_err() { echo "[ERROR] $(date) $1" >>"$ERROR_LOG_PATH"; }
+log() { echo "[INFO] $(date) $1" | sudo tee -a "$LOG_PATH" >/dev/null; }
+log_err() { echo "[ERROR] $(date) $1" | sudo tee -a "$ERROR_LOG_PATH" >/dev/null; }
 log_err_with_support() {
-  echo "[ERROR] $(date) $1" >>"$ERROR_LOG_PATH"
-  echo "[ERROR] $(date) Please contact our support team at $SUPPORT_EMAIL for further assistance." >>"$ERROR_LOG_PATH"
+  echo "[ERROR] $(date) $1" | sudo tee -a "$ERROR_LOG_PATH" >/dev/null
+  echo "[ERROR] $(date) Please contact our support team at $SUPPORT_EMAIL for further assistance." | sudo tee -a "$ERROR_LOG_PATH" >/dev/null
 }
 # Returns a normalised CPU architecture string understood by Docker/minikube/kubectl download URLs.
 sys_arch() {
-  local arch
-  arch="$(uname -m)"
-  case "$arch" in
-    x86_64)  echo "amd64" ;;
-    aarch64) echo "arm64" ;;
-    armv7l)  echo "arm"   ;;
-    *)       echo "$arch" ;;
-  esac
+  python3 - <<'PY'
+import platform
+
+architecture = platform.machine()
+print({
+    'x86_64': 'amd64',
+    'aarch64': 'arm64',
+    'armv7l': 'arm',
+}.get(architecture, architecture))
+PY
 }
 # shellcheck disable=SC2120
 get_imds_token() {
@@ -86,8 +129,10 @@ generate_password() {
     fi
   done
 }
-minikube_ip() { sudo su "$FIRST_USER" -c "minikube ip"; }
+minikube_ip() { sudo -u "$FIRST_USER" -H minikube ip; }
 enable_minikube_service() {
+  local minikube_bin
+  minikube_bin="$(resolve_command_path minikube)" || return 1
   sudo tee /etc/systemd/system/rule-engine-minikube.service <<EOF >/dev/null
 [Unit]
 Description=Rule engine minikube start up
@@ -95,10 +140,10 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/minikube start --profile rule-engine --force --interactive=false
-ExecStop=/usr/bin/minikube stop --profile rule-engine
+ExecStart=$minikube_bin start --profile rule-engine --force --interactive=false
+ExecStop=$minikube_bin stop --profile rule-engine
 User=$FIRST_USER
-Group=$FIRST_USER
+Group=$FIRST_USER_GROUP
 RemainAfterExit=yes
 
 [Install]
@@ -109,7 +154,7 @@ EOF
 upgrade_and_install_packages() {
   sudo DEBIAN_FRONTEND=noninteractive apt-get update -y
   # sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jq curl python3-pip locales-all nginx pipx
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jq curl python3 python3-pip locales-all nginx pipx
 }
 install_docker() {
   # Add Docker's official GPG key: https://docs.docker.com/engine/install/
@@ -332,7 +377,7 @@ if [ -z "$RULE_ENGINE_RELEASE" ]; then
   exit 1
 fi
 # some steps that are better to be done before user tries to log in, so put them first
-sudo -u "$FIRST_USER" mkdir -p "$(getent passwd "$FIRST_USER" | cut -d: -f6)/.local/bin" || true
+sudo -u "$FIRST_USER" mkdir -p "$FIRST_USER_HOME/.local/bin" || true
 
 log "Adding user $FIRST_USER to docker group"
 sudo groupadd docker || true
@@ -411,7 +456,7 @@ EOF
 fi
 
 log "Getting Defect dojo password (usually takes 3-4 minutes)"
-while ! dojo_pass="$(sudo su "$FIRST_USER" -c "kubectl logs job.batch/defectdojo-initializer" 2>/dev/null | grep -oP "Admin password: \K\w+")"; do
+while ! dojo_pass="$(sudo -u "$FIRST_USER" -H kubectl logs job.batch/defectdojo-initializer 2>/dev/null | grep -oP "Admin password: \K\w+")"; do
   sleep 5
 done
 dojo_pass="$(base64 <<<"$dojo_pass")"

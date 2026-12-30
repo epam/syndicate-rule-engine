@@ -7,6 +7,13 @@ Instance must have `Debian 12` OS and `ARM` architecture, though `x64` should wo
 corresponding docker images are built. Select at least 16Gb for storage (depends on your further workload). Other settings
 don't matter here
 
+The bootstrap systemd service runs as the regular `admin` account. Ensure that
+`admin` has passwordless `sudo` access for system package and service setup.
+SRE user data, Minikube, and user-installed CLIs run as the resolved regular
+`FIRST_USER` account. The scripts use Python's standard library to resolve
+account homes, Linux architecture, and executable/interpreter paths; package
+manager and systemd operations remain Debian-specific.
+
 
 **Create entrypoint script**
 
@@ -21,10 +28,11 @@ cat <<EOF | sudo tee /usr/local/bin/sre-run.sh > /dev/null
 EOF
 ```
 
-**Allow to execute that script for root:**
+**Allow the regular AMI user to execute the bootstrap script:**
 
 ```bash
-sudo chmod 110 /usr/local/bin/sre-run.sh
+sudo chown root:admin /usr/local/bin/sre-run.sh
+sudo chmod 750 /usr/local/bin/sre-run.sh
 ```
 
 **Create systemd service**
@@ -37,6 +45,7 @@ cat <<EOF | sudo tee /etc/systemd/system/sre-run.service > /dev/null
 Description=sre-run script running at bootstrap
  
 [Service]
+User=admin
 ExecStart=/usr/local/bin/sre-run.sh
  
 [Install]
@@ -120,7 +129,7 @@ These are environment variables that affect the installation and configuration p
 They are intended for development purposes so do not touch them.
 
 - `SRE_LOCAL_PATH` - directory where to collect all artifacts (default `/usr/local/sre`)
-- `FIRST_USER` - linux username to install rule-engine for. Must have sudo without password (default `admin`, more precisely user with id 1000)
+- `FIRST_USER` - regular Linux username to install Rule Engine for (default: the account with UID 1000, normally `admin`). The bootstrap service runs as `admin`; `admin` must have passwordless `sudo` for OS-wide package, service, and configuration steps. `FIRST_USER` also needs passwordless `sudo` for `sre-init --system` (by default it is the same account). SRE user-owned setup and Minikube operations run as `FIRST_USER`, not root.
 - `HELM_RELEASE_NAME` - name of helm release for Rule Engine application (default `rule-engine`)
 - `DEFECTDOJO_HELM_RELEASE_NAME` - name of helm release for DefectDojo application (default `defectdojo`)
 - `GITHUB_REPO` - Rule Engine GitHub repository (default `epam/syndicate-rule-engine`)

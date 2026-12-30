@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Changing a password revokes the user's refresh tokens.
 
 ### Changed
+- Run AMI bootstrap as the regular `admin` user and resolve host paths and account details with Python
 - `POST /users/reset-password` rejects a new password equal to the current one
 - Updated versions of dependencies:
     - `billiard` from `~=4.2.4` to `~=4.3.2`

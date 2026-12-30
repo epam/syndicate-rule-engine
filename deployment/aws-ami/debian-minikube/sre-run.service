@@ -2,6 +2,7 @@
 Description=sre-run script running at bootstrap
 
 [Service]
+User=admin
 ExecStart=/usr/local/bin/sre-run.sh
 
 [Install]

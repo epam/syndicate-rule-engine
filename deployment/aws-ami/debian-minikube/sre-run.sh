@@ -64,10 +64,47 @@ fi
 export GITHUB_REPO="${GITHUB_REPO:-epam/syndicate-rule-engine}"
 export SRE_LOCAL_PATH="${SRE_LOCAL_PATH:-/usr/local/sre}"
 export LOG_PATH="${LOG_PATH:-/var/log/sre-init.log}"
-export FIRST_USER="${FIRST_USER:-$(getent passwd 1000 | cut -d: -f1)}"
+export FIRST_USER="${FIRST_USER:-}"
 
-log() { echo "[INFO] $(date) $1" >>"$LOG_PATH"; }
-log_err() { echo "[ERROR] $(date) $1" >>"$LOG_PATH"; }
+log() { echo "[INFO] $(date) $1" | sudo tee -a "$LOG_PATH" >/dev/null; }
+log_err() { echo "[ERROR] $(date) $1" | sudo tee -a "$LOG_PATH" >/dev/null; }
+
+resolve_first_user() {
+  python3 - "$FIRST_USER" <<'PY'
+import pwd
+import sys
+
+username = sys.argv[1]
+if not username:
+    try:
+        username = pwd.getpwuid(1000).pw_name
+    except KeyError:
+        sys.exit('No regular OS user with UID 1000 was found')
+
+try:
+    account = pwd.getpwnam(username)
+except KeyError:
+    sys.exit(f'OS user {username!r} was not found')
+if account.pw_uid < 1000 or not account.pw_dir:
+    sys.exit(f'FIRST_USER must be a regular non-root account: {username!r}')
+print(username)
+PY
+}
+
+resolve_user_home() {
+  python3 - "$1" <<'PY'
+import pwd
+import sys
+
+try:
+    account = pwd.getpwnam(sys.argv[1])
+except KeyError:
+    sys.exit(f'OS user {sys.argv[1]!r} was not found')
+if account.pw_uid < 1000 or not account.pw_dir:
+    sys.exit(f'FIRST_USER must be a regular non-root account: {sys.argv[1]!r}')
+print(account.pw_dir)
+PY
+}
 
 if [ -f "$SRE_LOCAL_PATH/.success" ]; then
   log "Rule Engine was already initialized. Skipping"
@@ -77,14 +114,24 @@ fi
 log "-----------------------------------------------------"
 log "Initializing Syndicate Rule Engine for the first time"
 log "-----------------------------------------------------"
+log "Installing jq, curl, and Python"
+sudo apt update -y && sudo apt install -y jq curl python3
+
+if ! FIRST_USER="$(resolve_first_user)"; then
+  log_err "Could not resolve a regular OS user for the SRE installation"
+  exit 1
+fi
+export FIRST_USER
+if ! FIRST_USER_HOME="$(resolve_user_home "$FIRST_USER")"; then
+  log_err "Could not resolve the home directory for $FIRST_USER"
+  exit 1
+fi
+
 log "Creating ~/.local/bin for $FIRST_USER" # wish to do it faster than user manages to log in to trigger ~/.profile
-sudo -u "$FIRST_USER" mkdir -p "$(getent passwd "$FIRST_USER" | cut -d: -f6)/.local/bin" || true
+sudo -u "$FIRST_USER" mkdir -p "$FIRST_USER_HOME/.local/bin" || true
 log "Adding user $FIRST_USER to docker group"
 sudo groupadd docker || true
 sudo usermod -aG docker "$FIRST_USER" || true
-
-log "Installing jq and curl"
-sudo apt update -y && sudo apt install -y jq curl
 
 # this one is required for ami-initialize.sh, so we must resolve it if not provided
 if [ -z "$RULE_ENGINE_RELEASE" ]; then

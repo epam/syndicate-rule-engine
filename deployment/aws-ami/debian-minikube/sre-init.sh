@@ -363,34 +363,49 @@ EOF
 }
 
 # helper functions
+get_user_home() {
+  python3 - "$1" <<'PY'
+import pwd
+import sys
+
+try:
+    account = pwd.getpwnam(sys.argv[1])
+except KeyError:
+    sys.exit(f'OS user {sys.argv[1]!r} was not found')
+if account.pw_uid < 1000 or not account.pw_dir:
+    sys.exit(f'FIRST_USER must be a regular non-root account: {sys.argv[1]!r}')
+print(account.pw_dir)
+PY
+}
+
 resolve_python_bin() {
   if [ -n "$SRE_PYTHON_BIN" ]; then
-    if command -v "$SRE_PYTHON_BIN" >/dev/null 2>&1; then
-      command -v "$SRE_PYTHON_BIN"
-      return 0
-    fi
+    python3 - "$SRE_PYTHON_BIN" <<'PY'
+import os
+import shutil
+import sys
 
-    if [ -x "$SRE_PYTHON_BIN" ]; then
-      echo "$SRE_PYTHON_BIN"
-      return 0
-    fi
-
-    die "Requested Python interpreter '$SRE_PYTHON_BIN' was not found or is not executable"
+requested = sys.argv[1]
+path = shutil.which(requested) if os.path.basename(requested) == requested else requested
+if not path or not os.path.isfile(path) or not os.access(path, os.X_OK):
+    sys.exit(f"Requested Python interpreter {requested!r} was not found or is not executable")
+print(os.path.abspath(path))
+PY
+    return $?
   fi
 
-  for candidate in python3.14 /usr/local/bin/python3.14 /opt/python/3.14/bin/python3.14; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-      command -v "$candidate"
-      return 0
-    fi
+  python3 - <<'PY'
+import shutil
+import sys
 
-    if [ -x "$candidate" ]; then
-      echo "$candidate"
-      return 0
-    fi
-  done
-
-  command -v python3 || die "python3 was not found"
+for candidate in ('python3.14', 'python3'):
+    path = shutil.which(candidate)
+    if path:
+        print(path)
+        break
+else:
+    sys.exit('python3 was not found')
+PY
 }
 python_version() {
   "$1" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")'
@@ -1129,7 +1144,7 @@ initialize_system() {
 
   echo "Installing modular-cli"
   MODULAR_CLI_ENTRY_POINT=$MODULAR_CLI_ENTRY_POINT  pipx_install_artifact "$python_bin" "modular-cli" "$release_path/$MODULAR_CLI_ARTIFACT_NAME" || die_with_support "Failed to install modular-cli"
-  export PATH="$PATH:/home/$FIRST_USER/.local/bin"
+  export PATH="$PATH:$(get_user_home "$FIRST_USER")/.local/bin"
 
   echo "Logging in to modular-cli"
   syndicate setup --username admin --password "$(get_kubectl_secret modular-api-secret system-password)" --api_path "http://127.0.0.1:8085" --json
@@ -2406,7 +2421,7 @@ cmd_health() {
     esac
   done
   declare -A checks # numbers specify priority
-  checks["1:/usr/local/sre/.success"]="test -f /usr/local/sre/.success"
+  checks["1:SRE success marker"]="check_success_marker"
   checks["2:Syndicate Rule Engine helm release"]="helm get metadata $HELM_RELEASE_NAME"
   checks["3:Syndicate entrypoint"]="syndicate version"
   checks["4:Syndicate Rule Engine health check"]="syndicate re health_check"
@@ -2416,7 +2431,7 @@ cmd_health() {
   # TODO allow to show error message for each check
   while IFS= read -r key; do
     IFS=":" read -r order name <<<"$key"
-    if ${checks["$name"]} >/dev/null 2>&1; then
+    if ${checks["$key"]} >/dev/null 2>&1; then
       printf "%s|%s|ok" "$order" "$name" | colorize GREEN
     else
       printf "%s|%s|failed" "$order" "$name" | colorize RED
@@ -2424,6 +2439,10 @@ cmd_health() {
     fi
     printf "\n"
   done < <(printf "%s\n" "${!checks[@]}" | sort) | column --table -s "|" --table-columns "№,CHECK,STATUS"
+}
+
+check_success_marker() {
+  [ -f "$SRE_LOCAL_PATH/.success" ]
 }
 
 cmd_doctor() {
@@ -2559,7 +2578,7 @@ verify_installation() {
 VERSION="1.4.0"
 PROGRAM="${0##*/}"
 COMMAND="$1"
-SELF_PATH=/usr/local/bin/sre-init # TODO: resolve dynamically?
+SELF_PATH="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).absolute())' "$0")"
 readonly _ORIGINAL_ARGS=("$@")
 
 # Some variables that configure how cli behaves
@@ -2588,7 +2607,7 @@ DO_NOT_ACTIVATE_TENANT="${DO_NOT_ACTIVATE_TENANT:-}"
 MODULAR_SERVICE_USERNAME="${MODULAR_SERVICE_USERNAME:-admin}"
 RULE_ENGINE_USERNAME="${RULE_ENGINE_USERNAME:-admin}"
 TENANT_AWS_REGIONS="${TENANT_AWS_REGIONS:-us-east-1 us-east-2 us-west-1 us-west-2 af-south-1 ap-east-1 ap-south-2 ap-southeast-3 ap-southeast-4 ap-south-1 ap-northeast-3 ap-northeast-2 ap-southeast-1 ap-southeast-2 ap-northeast-1 ca-central-1 ca-west-1 eu-central-1 eu-west-1 eu-west-2 eu-south-1 eu-west-3 eu-south-2 eu-north-1 eu-central-2 il-central-1 me-south-1 me-central-1 sa-east-1 us-gov-east-1 us-gov-west-1}"
-FIRST_USER="${FIRST_USER:-$(getent passwd 1000 | cut -d : -f 1)}"
+FIRST_USER="${FIRST_USER:-$(python3 -c 'import pwd; print(pwd.getpwuid(1000).pw_name)')}"
 #CUSTOMER_NAME=  # resolved dynamically, see corresponding method
 #CUSTOMER_DISPLAY_NAME=  # can be used
 #TENANT_NAME=  # resolved dynamically, see corresponding method
